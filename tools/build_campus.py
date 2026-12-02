@@ -26,6 +26,8 @@ from pathlib import Path
 from shapely.geometry import LineString, Point, Polygon
 from shapely.ops import polygonize, unary_union
 
+import campus_inventory
+
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "data" / "rvce" / "source"
 OUT = ROOT / "data" / "rvce" / "campus.json"
@@ -145,6 +147,15 @@ def main():
             if campus_poly.contains(box.centroid):
                 named_areas.append((box, tags["name"], tags))
 
+    # A named health facility mapped only as an area (OSM way 695545711 "Medical Centre",
+    # amenity=hospital) with no footprint under it becomes a building of its own.
+    all_polys = unary_union([b["poly"] for b in buildings])
+    for p, name, tags in list(named_areas):
+        if tags.get("amenity") in ("hospital", "clinic") and p.intersection(all_polys).area < 0.2 * p.area:
+            osm_id = next((f"{e['type']}/{e['id']}" for e in osm if e.get("tags", {}).get("name") == name
+                           and e.get("tags", {}).get("amenity") == tags.get("amenity") and e["type"] == "way"), None)
+            buildings.append({"source": "OpenStreetMap (amenity area)", "osm": osm_id, "poly": p, "name": name, "tags": tags})
+
     out_buildings = []
     for k, b in enumerate(buildings):
         poly = b["poly"]
@@ -213,6 +224,9 @@ def main():
         b["solar_kwp"] = round(solar["capacity_kw"] * b["footprint_m2"] / roof, 1)
         b["solar_source"] = solar["source"] + " (share by roof area: assumed)"
 
+    # ------------------------------------------------------------ equipment and meter
+    calibration = campus_inventory.assign(out_buildings, FACTS)
+
     # ------------------------------------------------------------ linework
     widths = {"trunk": 21.0, "primary": 14.0, "tertiary": 8.0, "service": 5.0, "residential": 6.0,
               "unclassified": 6.0, "footway": 2.5, "path": 2.0, "pedestrian": 4.0, "steps": 2.0}
@@ -276,12 +290,15 @@ def main():
         },
         "assumptions": [
             "Floor height 3.5 m. Floors default by use where OpenStreetMap has no building:levels.",
-            "Energy from floor area x BEE benchmark; RVCE meter data would replace it.",
+            "Building energy = equipment inventory x published ratings x one usage factor fitted to RVCE's April 2024 BESCOM bill.",
+            "Counts without a public figure (fans per m2, ACs, geysers, pumps) are declared densities, flagged per item.",
+            "Essential equipment (teaching displays, data centre, network, lifts, water pumps, health centre) is on the UPS/DG-backed circuit.",
             "Rooftop solar shares per building follow roof area (total 500 kW is documented).",
             "Streetlight spacing (25 m) is illustrative; the SSR reports solar streetlights.",
             "The 500 households are simulated, placed on the nearest non-campus footprints.",
         ],
         "facts": FACTS,
+        "equipment": campus_inventory.EQUIPMENT,
         "boundary": [[round(x, 1), round(y, 1)] for x, y in list(campus_poly.exterior.coords)[:-1]],
         "roads": roads, "rail": rail, "river": river, "streetlights": lights,
         "summary": {
@@ -291,6 +308,7 @@ def main():
             "rvce_energy_floor_area_m2": round(sum(b.get("energy_floor_area_m2", b["floor_area_m2"]) for b in rvce)),
             "rvce_documented_built_up_m2": FACTS["campus"]["built_up_m2"],
             "campus_average_kw": round(sum(b["average_kw"] for b in campus), 1),
+            "calibration": calibration,
             "solar_hosts": [b["name"] for b in hosts],
         },
         "households": households,

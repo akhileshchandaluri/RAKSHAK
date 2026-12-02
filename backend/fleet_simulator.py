@@ -269,6 +269,9 @@ class FleetSimulator:
             building.is_medical = any(d.medical for d in building.devices.values())
             if building.b_type in {"clinic", "cold_chain"}:
                 building.backup_wh = building.critical_w * self.clinical_backup_minutes / 60
+            elif building.b_type == "campus":
+                from campus import campus_backup_wh
+                building.backup_wh = campus_backup_wh(building)    # UPS / DG-backed protected circuit
         self.baseline_macro_w = sum(b.get_total_power_w(0.0) for b in self.macro_fleet)
         self.ufls_feeder_tripped = [False] * 4
         self.stage_blocks = []
@@ -276,8 +279,10 @@ class FleetSimulator:
         if getattr(self, "campus_aufls_stage1", False):
             # Declared assumption: campus blocks are served by the feeder assigned to AUFLS
             # stage 1 and fill that stage's relief quota first.
-            remaining = [b for b in self.campus_buildings if b.devices.get("campus_base") and
-                         b.devices["campus_base"].tier != 0] + remaining
+            # The health centre (essential building) is on a protected feeder, as AUFLS
+            # schemes exclude feeders serving hospitals.
+            remaining = [b for b in self.campus_buildings if not getattr(b, "essential_building", False)
+                         and b.get_total_power_w(0) > 0] + remaining
         for fraction in self.cfg.ufls_relief:
             group, watts = [], 0.0
             while remaining and watts < fraction * self.baseline_macro_w:

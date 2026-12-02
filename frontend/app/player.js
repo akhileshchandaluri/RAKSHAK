@@ -51,7 +51,7 @@ export class Replay {
     let fmin = 50;
     for (let i = 0; i <= this.frameIndex(t); i++) fmin = Math.min(fmin, this.frames[i].f);
     const campus = this.data.buildings.filter((b) => b.campus_id != null);
-    const campusCut = campus.filter((b) => state[b.i] === 2).length;
+    const campusCut = campus.filter((b) => state[b.i] === 2 || state[b.i] === 3).length;
     return { affected, cut, paused, stages, fmin, campusCut, critical: this.data.metrics.protected_sites_interrupted };
   }
 

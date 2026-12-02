@@ -1,0 +1,125 @@
+{
+  "_about": "Electrical equipment in RVCE campus buildings. Every rating cites a published source. 'evidence' says what kind: datasheet (manufacturer), programme (Government of India scheme specification), utility (Indian distribution utility reference value), engineering (standard sizing relation with declared inputs), declared (no public figure found; replace with a measured value). 'essential' items are on the protected (UPS / DG-backed) circuit and are never shed. 'flexible' items can be paused by Rakshak.",
+  "items": {
+    "led_tube": {
+      "name": "LED tube light (20 W)", "watts": 20, "evidence": "programme", "essential": false, "flexible": false,
+      "source": "EESL UJALA programme: 20 W LED tube light replacing 40 W tube (PIB factsheet)",
+      "url": "https://www.pib.gov.in/FactsheetDetails.aspx?Id=148593",
+      "lumens": 2000, "lumens_source": "GeM catalogue specification for 20 W LED tube: minimum 2000 lm (100 lm/W)",
+      "lumens_url": "https://org.gem.gov.in/cart/cart_global/directBuy/170448"
+    },
+    "ceiling_fan": {
+      "name": "Ceiling fan, 1200 mm, BEE 5-star (50 W)", "watts": 50, "evidence": "programme", "essential": false, "flexible": false,
+      "source": "EESL National Energy Efficient Fan Programme: 50 W BEE 5-star ceiling fans replacing 75-80 W fans",
+      "url": "https://en.vikaspedia.in/viewcontent/energy/policy-support/energy-efficiency/national-energy-efficient-fan-programme?lgn=en"
+    },
+    "smart_board": {
+      "name": "75-inch interactive smart board", "watts": 150, "evidence": "datasheet", "essential": true, "flexible": false,
+      "source": "Dahua LPH75-ST420-S3 75-inch interactive whiteboard datasheet: 150 W typical, 275 W max",
+      "url": "https://www.dahuasecurity.com/sa/products/All-Products/Interactive-Whiteboards/Education-Series/ST420-S3-Series/LPH75-ST420-S3=S3",
+      "why_essential": "Teaching display: kept on the protected circuit (project requirement), like the UPS-backed ICT the SSR describes."
+    },
+    "projector": {
+      "name": "LED/laser classroom projector", "watts": 260, "evidence": "datasheet", "essential": true, "flexible": false,
+      "source": "Epson EB-L210W electrical specification: 260 W normal mode at 220-240 V",
+      "url": "https://files.support.epson.com/docid/cpd6/cpd63079/source/specifications/reference/plebl210w_265f/spex_electrical_plebl210w_l265f.html",
+      "why_essential": "Teaching display, treated like smart boards."
+    },
+    "desktop": {
+      "name": "Desktop computer with monitor", "watts": 150, "evidence": "utility", "essential": false, "flexible": false,
+      "source": "MePDCL consumption calculator: computer 150 W (same reference as the household model)",
+      "url": "https://mepdcl.in/Pages/ConsumptionCalculator"
+    },
+    "server": {
+      "name": "Rack server (data centre)", "watts": 500, "evidence": "declared", "essential": true, "flexible": false,
+      "source": "No public rating for RVCE's servers. 500 W is a declared mid-range value for a 2-socket rack server (third-party estimates for Dell PowerEdge R750 span about 120 W idle to 1,050 W peak). Replace with a metered PDU reading.",
+      "url": "https://enterasource.com/blog/r750-power-consumption",
+      "why_essential": "Data centre is UPS and DG backed (SSR Criterion 4.1)."
+    },
+    "hpc": {
+      "name": "High-performance computing server", "watts": 2000, "evidence": "declared", "essential": true, "flexible": false,
+      "source": "No public rating. Declared 2 kW for a GPU/HPC node; replace with a metered value.",
+      "url": "https://rvce.edu.in/wp-content/uploads/2025/09/Final-submitted-SSR_28-June-2024_latest.pdf",
+      "why_essential": "Data centre is UPS and DG backed (SSR Criterion 4.1)."
+    },
+    "wifi_ap": {
+      "name": "Wi-Fi access point", "watts": 20.8, "evidence": "datasheet", "essential": true, "flexible": false,
+      "source": "HPE Aruba AP-515 (Q9H62A) datasheet: worst-case 20.8 W on 802.3at PoE",
+      "url": "https://download.axilogi.com/HPE/Datasheet/Q9H62A.pdf",
+      "why_essential": "Campus network stays up so the twin and safety systems can communicate."
+    },
+    "lift": {
+      "name": "Passenger lift, 8 persons / 544 kg, 1.0 m/s", "watts": 4450, "evidence": "engineering", "essential": true, "flexible": false,
+      "source": "Traction motor sizing P = (1 - counterweight balance) x load x g x speed / efficiency (CIBSE Guide D) with 544 kg (8-person rated load), 1.0 m/s, 50 % balance, 0.6 drive efficiency: 4.45 kW. Inputs other than load are declared.",
+      "url": null,
+      "why_essential": "Lifts are kept on standby supply so nobody is trapped (NBC 2016 Part 4, fire lifts)."
+    },
+    "split_ac": {
+      "name": "Split air conditioner", "watts": 2000, "evidence": "utility", "essential": false, "flexible": true, "catalog_key": "ac",
+      "source": "MePDCL consumption calculator: air conditioner 2000 W (same reference as the household model)",
+      "url": "https://mepdcl.in/Pages/ConsumptionCalculator"
+    },
+    "geyser": {
+      "name": "Electric storage water heater (backup to solar heaters)", "watts": 2000, "evidence": "utility", "essential": false, "flexible": true, "catalog_key": "heater",
+      "source": "MePDCL consumption calculator: water heater 2000 W",
+      "url": "https://mepdcl.in/Pages/ConsumptionCalculator"
+    },
+    "water_pump": {
+      "name": "Water supply pump", "watts": 750, "evidence": "utility", "essential": true, "flexible": false,
+      "source": "MePDCL consumption calculator: water pump 750 W",
+      "url": "https://mepdcl.in/Pages/ConsumptionCalculator",
+      "why_essential": "Water supply to hostels is an essential service."
+    },
+    "fridge": {
+      "name": "Refrigerator", "watts": 150, "evidence": "utility", "essential": false, "flexible": false,
+      "source": "MePDCL consumption calculator: refrigerator 150 W",
+      "url": "https://mepdcl.in/Pages/ConsumptionCalculator"
+    },
+    "microwave": {
+      "name": "Microwave / food warmer", "watts": 1200, "evidence": "utility", "essential": false, "flexible": false,
+      "source": "MePDCL consumption calculator: microwave 1200 W",
+      "url": "https://mepdcl.in/Pages/ConsumptionCalculator"
+    },
+    "vaccine_fridge": {
+      "name": "Medicine / vaccine refrigerator", "watts": 150, "evidence": "declared", "essential": true, "flexible": false, "catalog_key": "vaccine",
+      "source": "150 W running input, planning value; WHO PQS E003 refrigerators category",
+      "url": "https://extranet.who.int/prequal/immunization-devices/e003-refrigerators-and-freezers",
+      "why_essential": "Medical cold chain."
+    },
+    "o2_concentrator": {
+      "name": "Oxygen concentrator (5 L/min)", "watts": 300, "evidence": "programme", "essential": true, "flexible": false, "catalog_key": "o2",
+      "source": "UNICEF target product profile for oxygen concentrators: 5 L/min at about 60 W per L/min",
+      "url": "https://www.unicef.org/supply/media/12621/file/TPP-for-Oxygen-Concentrator-April-2022.pdf",
+      "why_essential": "Life support."
+    },
+    "patient_monitor": {
+      "name": "Patient monitor", "watts": 60, "evidence": "declared", "essential": true, "flexible": false, "catalog_key": "monitor",
+      "source": "60 W planning value for this device class (Philips IntelliVue MX class)",
+      "url": "https://www.usa.philips.com/healthcare/product/HC866062/intellivue-monitors-intellivue-monitors---mx",
+      "why_essential": "Clinical equipment."
+    }
+  },
+  "lighting": {
+    "method": "Lumen method N = E x A / (lamp lumens x UF x MF), the standard indoor lighting design relation (IS 3646 / NBC 2016 Part 8 Section 1).",
+    "utilisation_factor": 0.6, "maintenance_factor": 0.8,
+    "uf_mf_note": "Declared typical design values; room-specific values need a lighting survey.",
+    "illuminance_lux": {"academic": 300, "library": 300, "admin": 300, "hostel": 150, "food": 200, "health": 300, "sports": 200, "residential": 150},
+    "illuminance_source": "NBC 2016 Part 8 Section 1 recommended illuminance (classrooms 300 lux; secondary transcription, verify against the BIS table). Hostel, canteen and sports values are declared.",
+    "illuminance_url": "https://infralens.in/code/NBC-2016-Part-8-2016"
+  },
+  "declared_densities": {
+    "_note": "No public count exists for these. They are declared, shown as assumptions in the twin, and absorbed by the meter calibration.",
+    "fan_floor_area_m2": 10,
+    "ac_per_seminar_hall": 2,
+    "ac_per_computer_lab": 1,
+    "ac_data_centre": 4,
+    "ac_admin_floor_area_m2": 60,
+    "ac_library_floor_area_m2": 150,
+    "hostel_lamps_per_room": 1, "hostel_fans_per_room": 1,
+    "hostel_geysers_per_floor": 2,
+    "hostel_pumps_per_block": 1,
+    "fridge_food_floor_area_m2": 120,
+    "microwave_per_food_outlet": 2,
+    "staff_quarters_floor_area_per_home_m2": 90
+  }
+}

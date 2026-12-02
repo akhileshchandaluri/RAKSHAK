@@ -30,6 +30,56 @@ This file lists every model in Rakshak v2, the source it comes from, and what is
 | Satellite ground | `backend/main.py` `/api/imagery` | Esri World Imagery (Maxar, Earthstar Geographics); streamed, not stored |
 | Sun position | `frontend/app/solar.js` | NOAA GML general solar position equations; azimuth by Meeus, eq. 13.5 |
 
+## Campus equipment and calibration
+
+`tools/campus_inventory.py` builds each building's equipment list. `data/rvce/equipment.json` holds every rating with its source and evidence kind.
+
+| Item | Rating | Source (evidence kind) |
+|---|---|---|
+| LED tube light | 20 W, 2000 lm | EESL UJALA (programme); GeM specification for lumens |
+| Ceiling fan, 1200 mm, BEE 5-star | 50 W | EESL National Energy Efficient Fan Programme (programme) |
+| 75-inch smart board | 150 W typical | Dahua LPH75-ST420 datasheet (datasheet) |
+| Classroom projector | 260 W | Epson EB-L210W electrical specification (datasheet) |
+| Desktop with monitor | 150 W | MePDCL consumption calculator (utility) |
+| Split AC | 2000 W | MePDCL (utility) |
+| Water heater | 2000 W | MePDCL (utility) |
+| Water pump | 750 W | MePDCL (utility) |
+| Wi-Fi access point | 20.8 W | HPE Aruba AP-515 datasheet (datasheet) |
+| Lift, 544 kg, 1 m/s | 4.45 kW | Traction sizing relation, CIBSE Guide D (engineering; inputs declared) |
+| Server / HPC node | 500 W / 2 kW | Declared: no public rating for RVCE's machines |
+| Medical equipment | as in the clinic model | WHO PQS, UNICEF, manufacturer pages |
+
+**Counts.**
+- **Documented (NAAC SSR 2024):** 122 classrooms, 95 smart boards, 27 projectors, 14 seminar halls, 155 labs (73 computer labs), 2,499 desktops, 11 servers + 1 HPC, 140 Wi-Fi access points, 9 lifts, and 1,185 + 95 hostel rooms. These are shared between buildings by floor area, with computer labs weighted towards computing-named buildings.
+- **Lighting:** the lumen method, at NBC recommended illuminance (classrooms 300 lux; values for other spaces declared), UF 0.6 and MF 0.8.
+- **Declared densities**, each shown as "Declared" in the twin: fans per 10 m², ACs in seminar halls, computer labs, offices and library, two geysers per hostel floor, one pump per hostel block.
+
+**Essential circuit.**
+- **Always on the UPS/generator-backed circuit:** smart boards, projectors, servers, Wi-Fi, lifts, water pumps, and everything in the Medical Centre (OSM way 695545711).
+- **Sizing check:** RVCE documents 980 kVA of generators (784 kW at 0.8 pf); the essential connected load is 87 kW.
+- **Protected feeder:** the Medical Centre is never placed in an AUFLS block.
+
+**Calibration to the meter.** RVCE's BESCOM bill for April 2024 (NAAC Cr. 7.1.2 File 2) gives:
+- HT import 262,800 kWh;
+- sub-metered tenants 3,230 kWh (removed);
+- rooftop solar used on campus 51,680 kWh;
+- contract demand 740 kVA, recorded maximum demand 566 kVA.
+
+The campus consumed 311,250 kWh, a 432 kW average. One usage factor u = 0.233 (the average fraction of installed equipment running) makes the inventory reproduce it. It is one parameter fitted to one month, so it is a calibration, not a validation.
+
+The implied intensity is about 35 kWh/m²/yr, a third of the BEE institute benchmark that the earlier version used. We assume the hostels are on the same HT connection.
+
+**Checks** (`python -B benchmarks/validate_twin.py` writes `benchmarks/results/twin_validation.json`):
+- All 12 documented counts are reproduced exactly.
+- Every rating has a source.
+- The essential load fits the generators.
+- **Recorded Indian events.** Replaying Rajasthan 15 May 2023 and Khavda 13 May 2026 with the campus included gives:
+  - simulated nadirs of 49.398 and 49.393 Hz, against recorded 49.40 and 49.39 Hz;
+  - AUFLS stage 1 operating, as recorded;
+  - under AUFLS alone, 7 campus blocks lose grid supply (essential circuits continue on the generators);
+  - under NP-MRD and the hybrid, no campus block loses supply;
+  - the Medical Centre supplied in every case.
+
 ## Declared assumptions (swept or flagged)
 
 - Governor gain K_m = 0.15 from leave-one-event-out calibration (`benchmarks/results/calibration.json`). Both events were arrested by AUFLS, so this is an upper bound, not an identified value. K_m = 0.95 is reported as sensitivity (experiment E5).
@@ -38,7 +88,8 @@ This file lists every model in Rakshak v2, the source it comes from, and what is
 - Hybrid ladder 0.01–0.30 pu in 0.01 steps; 0.25 s local detection; arming resent every 1 s, re-planned every 60 s.
 - Communication: latency, jitter and loss are abstract parameters (E2), not a model of a specific network.
 - Campus: floors not tagged in OSM use a per-use default; 3.5 m per floor; use is classified from the building name; energy floor area is scaled to the NAAC totals (factor about 0.54 for non-hostel RVCE buildings, 2.14 for hostels, because OSM floor tags undercount hostel storeys); AC is 30 % of average demand; streetlight spacing is illustrative.
-- Building demand uses annual averages; time of day changes lighting only.
+- Building demand uses the April 2024 average; time of day changes only the lighting shown in the twin.
+- RVCE has one 11 kV HT connection. Splitting campus buildings into AUFLS feeder blocks is a demonstration assumption (Explore: "Campus on AUFLS stage-1 feeder").
 
 ## To verify before submission
 
@@ -47,7 +98,7 @@ This file lists every model in Rakshak v2, the source it comes from, and what is
 3. Page numbers of all journal references.
 4. BEE water-heater standby-loss figure used for the geyser time constant (`backend/thermal.py`).
 5. BEE default AC temperature notification (24 °C) reference.
-6. RVCE campus: floor counts not tagged in OSM, health centre and server rooms (`data/rvce/overrides.json`), and if possible metered annual kWh to replace the benchmark.
+6. RVCE campus: floor counts not tagged in OSM, the declared equipment densities, server ratings, and more months of billing to confirm the usage factor across seasons.
 7. A systematic related-work search (IEEE Xplore, Scopus) for "nadir-constrained demand response", "AUFLS appliance", "pre-armed load shedding demand side", to confirm novelty claims.
 
 ## Overrides format

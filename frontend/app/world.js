@@ -15,8 +15,8 @@ const BAY = 3.2;            // m per window bay (illustrative facade rhythm)
 const STATE_TINT = {
   0: new THREE.Color(1, 1, 1),
   1: new THREE.Color(1.0, 0.68, 0.22),     // appliance paused
-  2: new THREE.Color(0.22, 0.24, 0.28),    // feeder open
-  3: new THREE.Color(0.78, 0.68, 1.0),     // protected load on backup
+  2: new THREE.Color(0.16, 0.17, 0.2),     // no supply: dark
+  3: new THREE.Color(0.3, 0.27, 0.42),     // grid cut, only essential circuits on UPS / generator
 };
 
 // ---------------------------------------------------------------- textures
@@ -179,7 +179,8 @@ export class World {
     this.night = 0;
     this.split = null;
     this.labels = [];
-    this.campusMeshes = new Map();       // campus footprint id -> mesh
+    this.campusMeshes = new Map();
+    this.powerTint = true;               // photoreal: tint supplied buildings green so power state shows
     this.fleetToCampus = new Map();      // fleet index -> campus footprint id
     this.householdRanges = [];           // fleet index -> {walls:[start,count], roof:[...]}
     this.raycaster = new THREE.Raycaster();
@@ -565,7 +566,9 @@ export class World {
     this.hhMarkers.visible = !!photo;
   }
 
-  // In the photorealistic view campus buildings become translucent state overlays.
+  // In the photorealistic view campus buildings become translucent state overlays:
+  // green = supplied, amber = flexible appliances paused, red = no supply,
+  // purple = grid cut with essential circuits on UPS / generator.
   styleCampus(mesh) {
     const photo = this.view === "photoreal" && this.tiles;
     const s = mesh.userData.state ?? 0;
@@ -577,8 +580,8 @@ export class World {
     if (!photo) { mesh.material = mesh.userData.solid; mesh.renderOrder = 0; mesh.castShadow = true; return; }
     const o = mesh.userData.overlay;
     const sel = this.selected === mesh.userData.building.id;
-    o.color.set(s === 1 ? 0xffa21f : s === 2 ? 0xff3b30 : s === 3 ? 0xa78bfa : 0x5b9cf5);
-    o.opacity = s === 1 || s === 2 ? 0.55 : s === 3 ? 0.45 : sel ? 0.4 : 0.0;
+    o.color.set(sel ? 0x5b9cf5 : s === 1 ? 0xffa21f : s === 2 ? 0xff3b30 : s === 3 ? 0xa78bfa : 0x22c55e);
+    o.opacity = sel ? 0.5 : s === 1 || s === 2 ? 0.6 : s === 3 ? 0.55 : this.powerTint ? 0.22 : 0.0;
     mesh.material = o;
     mesh.renderOrder = 10;
     mesh.castShadow = false;
@@ -635,9 +638,14 @@ export class World {
     const lit = 1.6 * this.night;
     this.hhFacade.emissiveIntensity = lit;
     this.ctxFacade.emissiveIntensity = lit * 0.6;
+    // Supplied buildings show lit windows even by day (so power is visible); a cut building
+    // is dark; on backup only a few essential circuits glow, in violet.
+    const glow = Math.max(0.55, lit);
     for (const mesh of this.campusMeshes.values()) {
       const s = mesh.userData.state ?? 0;
-      (mesh.userData.solid || mesh.material)[1].emissiveIntensity = s === 2 ? 0 : lit * (s === 1 ? 0.7 : 1);
+      const facade = (mesh.userData.solid || mesh.material)[1];
+      facade.emissive.set(s === 3 ? 0x9b7bff : 0xffc477);
+      facade.emissiveIntensity = s === 2 ? 0 : s === 3 ? 0.35 : glow * (s === 1 ? 0.6 : 1);
     }
   }
 
@@ -678,7 +686,7 @@ export class World {
       const [roof, facade] = mesh.userData.solid || mesh.material;   // overlay replaces it in photoreal
       const tint = STATE_TINT[s] || STATE_TINT[0];
       facade.color.setRGB(0.953 * tint.r, 0.937 * tint.g, 0.906 * tint.b);
-      roof.color.set(s === 1 ? 0xf2a93b : s === 2 ? 0x3a3f47 : s === 3 ? 0xb197fc : this.selected === id ? 0x8fb4ff : 0x9db7dc);
+      roof.color.set(s === 1 ? 0xf2a93b : s === 2 ? 0x24272d : s === 3 ? 0x4b3f73 : this.selected === id ? 0x8fb4ff : 0x9db7dc);
       this.styleCampus(mesh);
     }
     this.applyNight();

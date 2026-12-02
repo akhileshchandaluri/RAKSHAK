@@ -102,7 +102,10 @@ python -B paper/figures.py
 
 Documented facts in `data/rvce/facts.json`, each with its source URL:
 
-- **Energy:** floor area × BEE benchmark EPI for the Moderate climate zone, scaled so RVCE totals match the NAAC-reported built-up area (67,721 m²) and hostel area (38,659 m²).
+- **Equipment:** every building has an inventory. RVCE's documented counts (122 classrooms, 95 smart boards, 27 projectors, 73 computer labs with 2,499 desktops, data centre, 140 Wi-Fi points, 9 lifts, 1,280 hostel rooms) are shared out by floor area, lighting follows the lumen method, and every rating cites a source (`data/rvce/equipment.json`).
+- **Energy:** one usage factor (0.233) makes the inventory reproduce RVCE's April 2024 BESCOM bill (432 kW average with solar, sub-metered tenants removed).
+- **Essential supply:** smart boards, projectors, servers, network, lifts, water pumps and the Medical Centre are on the UPS/generator-backed circuit (87 kW against 980 kVA of generators). The Medical Centre is never cut.
+- **Validation:** `python -B benchmarks/validate_twin.py` checks the counts, the generator margin and the bill, and replays the Rajasthan 2023 and Khavda 2026 events with the campus included (nadirs within 0.003 Hz of the records).
 - **Solar:** the 500 kW rooftop PV is placed on the eight buildings named in the BESCOM commissioning report, shared by roof area.
 
 The OSM outline covers the whole RV educational campus (about 49 acres, including RV University and other RV institutions). RVCE's own documents give 16.85 acres; each building carries its institution.
