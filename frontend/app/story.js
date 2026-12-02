@@ -12,12 +12,13 @@ export const SCENES = [
     replay: "aufls", from: 0, to: 0,
     camera: CAMPUS_VIEW,
     body: () => `
-      <p>The campus outline, building names, floor counts, roads, metro line and the Vrishabhavati river come from
-      OpenStreetMap and agree with the architects' campus key plan. Energy is calibrated to RVCE's NAAC-reported
-      built-up area (67,721 m²) and hostel area (38,659 m²); the 500 kW rooftop solar sits on the eight buildings named
-      in RVCE's BESCOM report.</p>
-      <p>The surrounding streets carry 500 simulated homes, shops and clinics sharing this part of the grid.
-      Click any building to see where each number comes from.</p>`,
+      <p>Every one of the 67 campus buildings is wired into the simulation. Outlines, names, floors, roads, the metro and
+      the river come from OpenStreetMap, checked against the architects' key plan.</p>
+      <p>Each building holds its own equipment: RVCE's 122 classrooms with 95 smart boards and 27 projectors, 73 computer labs
+      with 2,499 desktops, the data centre, 140 Wi-Fi points and 9 lifts (NAAC report), plus lights, fans, ACs and geysers.
+      Every rating has a source. One usage factor reproduces RVCE's April 2024 electricity bill (432 kW average).</p>
+      <p>Lit windows mean a building is supplied. The <strong>Medical Centre</strong> (red cross) is protected and is never
+      cut. Open <strong>Buildings</strong> to inspect any of them.</p>`,
   },
   {
     id: "trip", step: "The event",
@@ -37,11 +38,12 @@ export const SCENES = [
     replay: "aufls", from: 6.6, to: 30,
     camera: CLOSE_VIEW,
     kpis: (c) => [["Lowest frequency", `${c.fmin.toFixed(3)} Hz`, c.fmin <= 49.4 ? "bad" : ""],
-      ["AUFLS stages", c.stages, c.stages ? "bad" : ""], ["Campus blocks cut", c.campusCut, c.campusCut ? "bad" : ""],
+      ["AUFLS stages", c.stages, c.stages ? "bad" : ""], ["Campus blocks off grid", c.campusCut, c.campusCut ? "bad" : ""],
       ["Customers interrupted", c.affected, c.affected ? "bad" : ""]],
     body: () => `
-      <p>Frequency touches 49.4 Hz and the stage-1 relays open. <strong>Every building on those feeders goes dark</strong>,
-      whatever it was running: lecture halls, labs, a hostel kitchen.</p>
+      <p>Frequency touches 49.4 Hz and the stage-1 relays open. <strong>Every building on those feeders loses the grid</strong>,
+      whatever it was running: lecture halls, labs, a hostel kitchen. Only their essential circuits (smart boards, servers,
+      network, lifts, water pumps) carry on from the UPS and the 980 kVA generators, shown in violet.</p>
       <p>The relays only see frequency. They cannot tell a geyser from a server room.</p>`,
   },
   {

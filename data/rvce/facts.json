@@ -13,11 +13,26 @@
   "solar": {
     "capacity_kw": 500,
     "inverters": "Delta grid-tied inverters (50, 30 and 20 kW units)",
-    "buildings": ["Admission block", "Electronics and Communication", "Electrical and Electronics", "Mechanical",
-                  "Biotechnology", "Aerospace", "Diamond Jubilee hostel", "Sir M V hostel"],
-    "buildings_osm_name_patterns": ["Administration Building", "^Electronics and Communication$", "Electrical and Electronics",
-                                    "^Mechanical Engineering$", "^Biotechnology$", "Aerospace and Information", "Diamond Jubli",
-                                    "Sir M V Hostel"],
+    "buildings": [
+      "Admission block",
+      "Electronics and Communication",
+      "Electrical and Electronics",
+      "Mechanical",
+      "Biotechnology",
+      "Aerospace",
+      "Diamond Jubilee hostel",
+      "Sir M V hostel"
+    ],
+    "buildings_osm_name_patterns": [
+      "Administration Building",
+      "^Electronics and Communication$",
+      "Electrical and Electronics",
+      "^Mechanical Engineering$",
+      "^Biotechnology$",
+      "Aerospace and Information",
+      "Diamond Jubli",
+      "Sir M V Hostel"
+    ],
     "source": "BESCOM SRTPV commissioning report; NAAC Cr. 7.1.2 File 4 (solar facility, geotagged)",
     "url": "https://rvce.edu.in/wp-content/uploads/2025/11/Cr_7.1.2_File_4_Solar_Power_Facility_in_various_departments_Geotagged_Photos.pdf"
   },
@@ -28,14 +43,66 @@
     "source": "RVCE NAAC Self Study Report 2024, Computing / ICT facility"
   },
   "hostels": {
-    "boys": {"blocks": ["Chamundi", "Cauvery", "Cauvery Annex", "Visvesvaraya", "Krishna"], "rooms": 1185, "area_m2": 38659.11, "capacity": 1450},
-    "girls_on_campus": {"block": "Diamond Jubilee", "rooms": 95, "capacity": 285},
+    "boys": {
+      "blocks": [
+        "Chamundi",
+        "Cauvery",
+        "Cauvery Annex",
+        "Visvesvaraya",
+        "Krishna"
+      ],
+      "rooms": 1185,
+      "area_m2": 38659.11,
+      "capacity": 1450
+    },
+    "girls_on_campus": {
+      "block": "Diamond Jubilee",
+      "rooms": 95,
+      "capacity": 285
+    },
     "source": "RVCE NAAC Self Study Report 2024; rvce.edu.in/facilities/hostel"
   },
   "other": {
-    "library_m2": 2254, "auditorium_m2": 570, "auditorium_seats": 330, "lifts": 9,
+    "library_m2": 2254,
+    "auditorium_m2": 570,
+    "auditorium_seats": 330,
+    "lifts": 9,
     "food_court": "Cafe Mingos, two floors, 1000+ seats",
     "data_centre": "11 servers + 1 HPC server",
     "source": "RVCE NAAC Self Study Report 2024; rvce.edu.in/facilities"
+  },
+  "meter": {
+    "month": "April 2024",
+    "hours": 720,
+    "ht_import_kwh": 262800,
+    "lt_tenant_kwh": 3230,
+    "solar_self_consumed_kwh": 51680,
+    "solar_export_kwh": 0,
+    "campus_consumption_kwh": 311250,
+    "contract_demand_kva": 740,
+    "recorded_max_demand_kva": 566,
+    "power_factor": 0.99,
+    "tariff": "BESCOM 1HT2C, Educational Institutions",
+    "note": "LT units are sub-metered tenants (bank, BSNL, post office) and are removed. Solar export was zero, so all 51,680 kWh of rooftop generation was used on campus.",
+    "source": "BESCOM HT bill 01-04-2024 to 01-05-2024 and RVCE Central Maintenance Office note RVE/CM/83/24-25 (NAAC Cr. 7.1.2 File 2)",
+    "url": "https://rvce.edu.in/wp-content/uploads/2025/11/Cr_7.1.2_File_2_Wheeling_to_grid_Bill_from_BESCOM.pdf"
+  },
+  "ict": {
+    "classrooms": 122,
+    "smart_boards": 95,
+    "led_projectors": 27,
+    "seminar_halls": 14,
+    "laboratories": 155,
+    "computer_labs": 73,
+    "desktops": 2499,
+    "data_centre_servers": 11,
+    "hpc_servers": 1,
+    "wifi_access_points": 140,
+    "source": "RVCE NAAC Self Study Report 2024, Criterion 4.1 (pp. 67-68) and Institutional profile",
+    "url": "https://rvce.edu.in/wp-content/uploads/2025/09/Final-submitted-SSR_28-June-2024_latest.pdf"
+  },
+  "health_centre": {
+    "source": "RVCE NAAC SSR 2024 (RVCE Health Centre); location: OpenStreetMap way 695545711 'Medical Centre' (amenity=hospital)",
+    "url": "https://rvce.edu.in/facilities/health_centres/"
   }
 }

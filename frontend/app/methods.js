@@ -32,7 +32,10 @@ export function renderMethods(root) {
     <li>Room temperature: first-order thermal model with parameters of Mathieu, Koch, Callaway, IEEE TPWRS 2013.</li>
     <li>Campus outline, building names, floor counts, roads, metro line and river: OpenStreetMap contributors (ODbL). Checked against the ACE Group Architects campus key plan in RVCE's NAAC submission (Criterion 4.1.1), registered to satellite imagery.</li>
     <li>Buildings OpenStreetMap does not map: Microsoft Global ML Building Footprints (ODbL).</li>
-    <li>Building energy: BEE/UNDP-GEF benchmarks, Moderate zone (Institutes 129, Hospitals 247 kWh/m²/yr), scaled so RVCE totals match the NAAC-reported built-up area (67,721 m²) and hostel area (38,659 m²).</li>
+    <li>Building equipment: RVCE's documented counts (NAAC SSR 2024: 122 classrooms, 95 smart boards, 27 projectors, 155 labs incl. 73 computer labs, 2,499 desktops, data centre, 140 Wi-Fi points, 9 lifts, 1,280 hostel rooms), shared by floor area; lighting by the lumen method; declared densities where no count is published. Ratings: EESL UJALA and fan programmes, manufacturer datasheets (Dahua, Epson, HPE Aruba), MePDCL utility values.</li>
+    <li>Calibration: one usage factor (0.233) reproduces RVCE's April 2024 BESCOM bill: 262,800 kWh import, minus 3,230 kWh sub-metered tenants, plus 51,680 kWh rooftop solar = 432 kW average (contract demand 740 kVA, maximum demand 566 kVA).</li>
+    <li>Essential supply: smart boards, projectors, servers, network, lifts, water pumps and the Medical Centre run from the UPS and 980 kVA generators (SSR); the Medical Centre is never in an AUFLS block.</li>
+    <li>Validation: replaying Rajasthan 2023 and Khavda 2026 with the campus included reproduces the recorded nadirs within 0.003 Hz and AUFLS stage 1 operating.</li>
     <li>Rooftop solar: 500 kW on the eight buildings named in RVCE's BESCOM SRTPV commissioning report, shared by roof area.</li>
     <li>Photoreal view: Google Photorealistic 3D Tiles through Cesium ion. Model view ground: Esri World Imagery (Maxar, Earthstar Geographics).</li>
     <li>Sun position: NOAA Global Monitoring Laboratory equations; streetlights switch at civil twilight.</li>
@@ -42,7 +45,8 @@ export function renderMethods(root) {
   <ul>
     <li>Floor counts not tagged in OpenStreetMap use a default per building type; floors are 3.5 m. Building use is read from the name.</li>
     <li>The OpenStreetMap outline covers the whole RV educational campus (about 49 acres); RVCE's own documents give 16.85 acres. Each building records its institution.</li>
-    <li>Room AC is 30 % of each block's average demand. Demand uses annual averages; time of day changes lighting only.</li>
+    <li>Equipment counts without a public figure (fans per 10 m², ACs, geysers, pumps, server ratings) are declared and marked "declared" in each building card. Demand uses the April 2024 average; time of day changes lighting only.</li>
+    <li>RVCE has one 11 kV connection; splitting campus buildings into AUFLS feeder blocks is a demonstration assumption.</li>
     <li>The 500 households are simulated and placed on the nearest real footprints.</li>
     <li>The option "campus on the AUFLS stage-1 feeder" is an assumption for the demonstration.</li>
     <li>In the model view, trees are placed where the satellite image is green; streetlights are drawn every 25 m along campus roads (spacing illustrative).</li>

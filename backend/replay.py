@@ -91,6 +91,8 @@ def build_replay(scenario, inventory=None):
         entry = {"i": b.idx, "type": b.b_type, "critical": b.critical_w > 0, "enrolled": b.enrolled}
         if getattr(b, "campus", None):
             entry["campus_id"] = b.campus["id"]
+            entry["essential_building"] = bool(getattr(b, "essential_building", False))
+            entry["essential_kw"] = round(b.critical_w / 1000, 2)
         index.append(entry)
     return {
         "scenario": scenario.model_dump(), "frame_dt": FRAME_DT, "duration": DURATION,

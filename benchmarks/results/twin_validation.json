@@ -1,0 +1,188 @@
+{
+  "assumptions": {
+    "system_base_mw": 200000,
+    "inertia_s": 4.0,
+    "governor_gain": 0.15,
+    "note": "Base and inertia are the declared values of the calibration; the gain is the leave-one-event-out fit."
+  },
+  "campus": {
+    "documented_counts": {
+      "smart_board": {
+        "model": 95,
+        "documented": 95,
+        "match": true
+      },
+      "projector": {
+        "model": 27,
+        "documented": 27,
+        "match": true
+      },
+      "server": {
+        "model": 11,
+        "documented": 11,
+        "match": true
+      },
+      "hpc": {
+        "model": 1,
+        "documented": 1,
+        "match": true
+      },
+      "wifi_ap": {
+        "model": 140,
+        "documented": 140,
+        "match": true
+      },
+      "lift": {
+        "model": 9,
+        "documented": 9,
+        "match": true
+      },
+      "classrooms": {
+        "model": 122,
+        "documented": 122,
+        "match": true
+      },
+      "seminar_halls": {
+        "model": 14,
+        "documented": 14,
+        "match": true
+      },
+      "laboratories": {
+        "model": 155,
+        "documented": 155,
+        "match": true
+      },
+      "computer_labs": {
+        "model": 73,
+        "documented": 73,
+        "match": true
+      },
+      "lab_desktops": {
+        "model": 2499,
+        "documented": 2499,
+        "match": true
+      },
+      "hostel_rooms": {
+        "model": 1280,
+        "documented": 1280,
+        "match": true
+      }
+    },
+    "ratings_with_source": true,
+    "inventory_lines_by_evidence": {
+      "datasheet": 115,
+      "utility": 85,
+      "engineering": 9,
+      "programme": 129,
+      "declared": 4
+    },
+    "essential_connected_kw": 87.0,
+    "generator_capacity_kw": 784.0,
+    "essential_fits_generators": true,
+    "meter_fit": {
+      "target_average_kw": 432.3,
+      "model_average_kw": 432.3,
+      "usage_factor": 0.2328,
+      "connected_kw": 1806.6,
+      "contract_demand_kva": 740,
+      "recorded_max_demand_kva": 566,
+      "grid_load_factor": 0.64,
+      "connected_to_contract_ratio": 2.44,
+      "implied_annualised_epi_kwh_m2": 35.1,
+      "bee_institute_benchmark_kwh_m2": 129,
+      "note": "Annualised from one month (April 2024). RVCE uses about a third of the BEE institute benchmark, so the earlier benchmark-based load was about three times too high; the inventory model replaces it."
+    }
+  },
+  "events": [
+    {
+      "event": "Rajasthan \u00b7 15 May 2023",
+      "loss_mw": 7120,
+      "recorded_nadir_hz": 49.4,
+      "source": "https://nerpc.gov.in/wp-content/uploads/2023/10/Minutes-of-the-61-260620230506.pdf",
+      "simulated_nadir_aufls_hz": 49.398,
+      "nadir_error_hz": -0.002,
+      "recorded_aufls_operated": true,
+      "simulated_aufls_operated": true,
+      "runs": [
+        {
+          "mode": "ufls",
+          "nadir_hz": 49.398,
+          "aufls_stages": 1,
+          "customers_interrupted": 7,
+          "campus_off_grid_peak": 7,
+          "campus_on_backup_peak": 7,
+          "campus_dark_peak": 0,
+          "medical_centre_always_supplied": true,
+          "essential_circuits_never_lost": true
+        },
+        {
+          "mode": "np_mrd",
+          "nadir_hz": 49.506,
+          "aufls_stages": 0,
+          "customers_interrupted": 1,
+          "campus_off_grid_peak": 0,
+          "campus_on_backup_peak": 0,
+          "campus_dark_peak": 0,
+          "medical_centre_always_supplied": true,
+          "essential_circuits_never_lost": true
+        },
+        {
+          "mode": "hybrid",
+          "nadir_hz": 49.504,
+          "aufls_stages": 0,
+          "customers_interrupted": 1,
+          "campus_off_grid_peak": 0,
+          "campus_on_backup_peak": 0,
+          "campus_dark_peak": 0,
+          "medical_centre_always_supplied": true,
+          "essential_circuits_never_lost": true
+        }
+      ]
+    },
+    {
+      "event": "Khavda \u00b7 13 May 2026",
+      "loss_mw": 8963,
+      "recorded_nadir_hz": 49.39,
+      "source": "https://erpc.gov.in/meetings/multiple-document/download/eyJpdiI6IjYzV2FFdXk2OGdpOFRXR2s5MHZPSXc9PSIsInZhbHVlIjoiYTl6WFlUdVZnVzdnTkg4WUtWd2hQQT09IiwibWFjIjoiYWUxYzA4NjgyNWU2M2M2YmQyZTY2OTMyNzg5NDYwMmQzNWU2MmEyMDRhMjc1NGY0MTEzYjcxNWZmZjRkN2E1OSIsInRhZyI6IiJ9",
+      "simulated_nadir_aufls_hz": 49.393,
+      "nadir_error_hz": 0.003,
+      "recorded_aufls_operated": true,
+      "simulated_aufls_operated": true,
+      "runs": [
+        {
+          "mode": "ufls",
+          "nadir_hz": 49.393,
+          "aufls_stages": 1,
+          "customers_interrupted": 7,
+          "campus_off_grid_peak": 7,
+          "campus_on_backup_peak": 7,
+          "campus_dark_peak": 0,
+          "medical_centre_always_supplied": true,
+          "essential_circuits_never_lost": true
+        },
+        {
+          "mode": "np_mrd",
+          "nadir_hz": 49.474,
+          "aufls_stages": 0,
+          "customers_interrupted": 2,
+          "campus_off_grid_peak": 0,
+          "campus_on_backup_peak": 0,
+          "campus_dark_peak": 0,
+          "medical_centre_always_supplied": true,
+          "essential_circuits_never_lost": true
+        },
+        {
+          "mode": "hybrid",
+          "nadir_hz": 49.496,
+          "aufls_stages": 0,
+          "customers_interrupted": 2,
+          "campus_off_grid_peak": 0,
+          "campus_on_backup_peak": 0,
+          "campus_dark_peak": 0,
+          "medical_centre_always_supplied": true,
+          "essential_circuits_never_lost": true
+        }
+      ]
+    }
+  ]
+}

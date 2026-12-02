@@ -1,15 +1,19 @@
 """RVCE campus buildings as simulation agents (opt-in, ``ScenarioRequest.campus``).
 
-Each campus footprint in data/rvce/campus.json becomes a BuildingAgent whose average
-demand comes from floor area x BEE benchmark EPI (see tools/build_campus.py). The
-average is split into
-  * room air-conditioning, a declared share ``ac_share`` (default 30 %) of the average,
-    represented as 2 kW catalog AC units (same MePDCL rating as the household model),
-    which are flexible tier-2 appliances when the campus participates;
-  * the remaining building base load (lighting, fans, computing, lifts), tier 3,
-    not dispatchable;
-  * buildings whose use is "health" carry their whole load on the protected tier-0 bus.
-The AC share is an assumption pending RVCE sub-metering, and is swept in sensitivity.
+Each campus building in data/rvce/campus.json carries an equipment inventory built by
+tools/campus_inventory.py: documented counts from the NAAC SSR (classrooms, smart boards,
+projectors, computer labs, desktops, data centre, Wi-Fi, lifts, hostel rooms), lighting by
+the lumen method, and declared densities where no count is published. Every rating comes
+from data/rvce/equipment.json with its source. One usage factor, fitted to RVCE's April
+2024 BESCOM bill, turns installed equipment into average running units.
+
+Each inventory line becomes one device:
+  * essential equipment (teaching displays, data centre, network, lifts, water pumps,
+    and everything in the health centre) is tier 0: it sits on the UPS / DG-backed
+    circuit, so it stays supplied when a feeder opens (RVCE has 980 kVA of generators);
+  * flexible equipment (split ACs, geysers) is tier 2, using the catalog's control rules;
+  * everything else (lights, fans, computers, kitchen equipment) is tier 3 base load.
+The health centre is on a protected feeder that AUFLS never opens.
 """
 
 import json
@@ -18,7 +22,10 @@ from pathlib import Path
 
 from config import APPLIANCE_CATALOG
 
-CAMPUS_FILE = Path(__file__).resolve().parents[1] / "data" / "rvce" / "campus.json"
+ROOT = Path(__file__).resolve().parents[1]
+CAMPUS_FILE = ROOT / "data" / "rvce" / "campus.json"
+EQUIPMENT_FILE = ROOT / "data" / "rvce" / "equipment.json"
+DG_HOURS = 8.0      # declared diesel autonomy for the 980 kVA sets (fuel tank size not published)
 
 
 @lru_cache(maxsize=1)
@@ -26,17 +33,27 @@ def load_campus():
     return json.loads(CAMPUS_FILE.read_text()) if CAMPUS_FILE.exists() else None
 
 
-def base_spec(name, watts, tier):
-    spec = dict(APPLIANCE_CATALOG["reception"])
-    spec.update(name=name, power_w=watts, tier=tier, control="", medical=False, lockout_s=0,
-                inrush_ratio=1, min_on_s=0, room="Building",
-                source="https://www.beeindia.gov.in/sites/default/files/Flyer_22nd%20Jan.pdf",
-                basis="Floor area x BEE EPI (Moderate zone) / 8760 h; RVCE meter data pending",
-                evidence_kind="declared_assumption", catalog_key="campus_base")
-    return spec
+@lru_cache(maxsize=1)
+def load_equipment():
+    return json.loads(EQUIPMENT_FILE.read_text())["items"]
 
 
-def add_campus(fleet, BuildingAgent, SimulatedDevice, ac_share=0.30):
+def device_spec(item, building):
+    """Simulator spec for one inventory line."""
+    ref = load_equipment()[item["key"]]
+    tier = 0 if item["essential"] else 2 if item["flexible"] else 3
+    base = dict(APPLIANCE_CATALOG.get(ref.get("catalog_key") or "", APPLIANCE_CATALOG["reception"]))
+    base.update(name=ref["name"], power_w=ref["watts"], tier=tier, room=building["name"] or "Building",
+                source=ref["url"] or ref["source"], basis=ref["source"], evidence_kind=ref["evidence"],
+                catalog_key=ref.get("catalog_key") if tier == 2 else "campus_" + item["key"], medical=building.get("essential_building", False) and tier == 0)
+    if tier != 2:
+        base.update(control="", lockout_s=0, inrush_ratio=1, min_on_s=0)
+    return base
+
+
+def add_campus(fleet, BuildingAgent, SimulatedDevice, ac_share=None):
+    """Adds one agent per campus building. ``ac_share`` is kept for API compatibility:
+    AC numbers now come from the inventory."""
     data = load_campus()
     if not data:
         return []
@@ -46,15 +63,22 @@ def add_campus(fleet, BuildingAgent, SimulatedDevice, ac_share=0.30):
         idx = start + k
         agent = BuildingAgent(idx, "campus", idx % 4, False, 1.0, fleet.seed, fleet.participation)
         agent.campus = b
-        average_w = b["average_kw"] * 1000
-        if b["use"] == "health":
-            agent.devices = {"campus_base": SimulatedDevice("campus_base", 1, spec=base_spec(b["name"] or "Health", average_w, 0))}
-        else:
-            ac_units = max(0, round(ac_share * average_w / APPLIANCE_CATALOG["ac"]["power_w"]))
-            base_w = max(0.0, average_w - ac_units * APPLIANCE_CATALOG["ac"]["power_w"])
-            agent.devices = {"campus_base": SimulatedDevice("campus_base", 1, spec=base_spec(b["name"] or "Block", base_w, 3))}
-            if ac_units:
-                agent.devices["ac"] = SimulatedDevice("ac", ac_units, user_wants=True)
+        agent.devices = {}
+        for item in b.get("inventory", []):
+            if item["running"] <= 0:
+                continue
+            spec = device_spec(item, b)
+            # Flexible devices use the catalog keys ("ac", "heater") so the thermal model and
+            # comfort ordering apply to them as to household appliances.
+            key = spec["catalog_key"] if spec["tier"] == 2 else item["key"]
+            agent.devices[key] = SimulatedDevice(key, item["running"], user_wants=True, spec=spec)
+        agent.essential_building = bool(b.get("essential_building"))
+        agent.is_medical = agent.essential_building
         fleet.macro_fleet.append(agent)
         added.append(agent)
     return added
+
+
+def campus_backup_wh(agent):
+    """Energy the UPS / DG can give the building's protected circuit."""
+    return agent.critical_w * DG_HOURS

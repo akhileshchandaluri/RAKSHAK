@@ -96,6 +96,8 @@ function render(t, replays) {
     S.world.split = null;
     S.world.applyState(main.stateAt(t), main);
   }
+  renderPowerSummary(t);
+  if (S.directoryOpen) updateDirectory();
   if (S.mode === "story") renderStoryKpis(t);
   if (S.mode === "explore") renderExploreKpis(t);
   if (S.selected) renderBuilding(S.selected);
@@ -114,11 +116,12 @@ function placeLabels() {
     if (!meta) continue;
     const s = state[meta.i];
     const sel = S.selected?.kind === "campus" && S.selected.building.id === b.id;
-    if (s === 0 && !sel) continue;
+    if (s === 0 && !sel && !b.essential_building) continue;
     const kw = frame.k[r.data.campus_ids.indexOf(b.id)] ?? 0;
     const nm = esc(b.name || "Block " + b.id);
-    const text = s === 2 ? `<b>Feeder cut</b> · ${nm}` : s === 1 ? `<b>AC paused</b> · ${nm}` : `${nm} · ${kw.toFixed(0)} kW`;
-    items.push({ b, cls: s === 2 ? "open" : s === 1 ? "curtailed" : "", sel, text });
+    const text = s === 2 ? `<b>No supply</b> · ${nm}` : s === 3 ? `<b>Grid cut · essentials on DG</b> · ${nm}`
+      : s === 1 ? `<b>AC paused</b> · ${nm}` : b.essential_building ? `<span class="cross">✚</span> <b>Protected</b> · ${nm} · ${kw.toFixed(1)} kW` : `${nm} · ${kw.toFixed(0)} kW`;
+    items.push({ b, cls: s === 2 ? "open" : s === 3 ? "protected" : s === 1 ? "curtailed" : b.essential_building ? "essential" : "", sel, text });
   }
   // Simple collision avoidance: nudge a label upwards until it clears those already placed.
   const placed = [];
@@ -138,42 +141,139 @@ function placeLabels() {
 
 // ---------------------------------------------------------------- building card
 function selectBuilding(hit) {
+  S.directoryOpen = false;
   S.selected = hit;
   S.world.select(hit?.kind === "campus" ? hit.building.id : null);
   if (hit?.kind === "campus") S.world.flyTo({ target: hit.building.centroid, distance: 230, polar: 1.2, azimuth: -0.4, duration: 1.1 });
   renderBuilding(hit);
 }
 
+const STATUS = [
+  ["", "Supplied from the grid"], ["curtailed", "Grid supplied · flexible appliances paused by Rakshak"],
+  ["open", "No supply · feeder opened by AUFLS"], ["protected", "Grid cut · essential circuits on UPS / generator"]];
+
+/** Campus building power state now: state code, kW now, normal kW. */
+function campusNow(b) {
+  const r = S.current[0];
+  if (!r) return null;
+  const meta = r.data.buildings.find((x) => x.campus_id === b.id);
+  if (!meta) return null;
+  const s = r.stateAt(player.t)[meta.i];
+  const k = r.data.campus_ids.indexOf(b.id);
+  return { s, kw: r.frameAt(player.t).k[k] ?? 0, normal: r.frames[0].k[k] ?? 0, i: meta.i };
+}
+
+/** Whether one inventory line is running in building state s. */
+function itemStatus(item, s, essentialBuilding) {
+  if (s === 2) return ["off", "Off"];
+  if (s === 3) return item.essential ? ["dg", "On · UPS/DG"] : ["off", "Off"];
+  if (s === 1 && item.flexible) return ["paused", "Paused"];
+  return ["on", essentialBuilding || item.essential ? "On · protected" : "On"];
+}
+
+function renderPowerSummary() {
+  const el = $("power-sum");
+  if (!S.current.length || S.current.length === 2 || !S.campus) { el.hidden = true; return; }
+  const counts = [0, 0, 0, 0];
+  let kw = 0, normal = 0;
+  for (const b of S.campus.buildings) {
+    if (!b.campus) continue;
+    const n = campusNow(b);
+    if (!n) continue;
+    counts[n.s]++; kw += n.kw; normal += n.normal;
+  }
+  el.hidden = false;
+  el.innerHTML = `<b>Campus power</b>
+    <span><i class="dot"></i>${counts[0]} supplied</span>
+    ${counts[1] ? `<span><i class="dot curtailed"></i>${counts[1]} paused</span>` : ""}
+    <span><i class="dot protected"></i>${counts[3]} on UPS/DG</span>
+    <span><i class="dot open"></i>${counts[2]} dark</span>
+    <span class="muted">${kw.toFixed(0)} of ${normal.toFixed(0)} kW</span>`;
+}
+
+function renderDirectory() {
+  const card = $("building-card");
+  const q = (S.directoryFilter || "").toLowerCase();
+  const rows = S.campus.buildings.filter((b) => b.campus && (!q || (b.name || "").toLowerCase().includes(q) || b.use.includes(q)))
+    .map((b) => ({ b, n: campusNow(b) }))
+    .sort((x, y) => (y.n?.s === 2 || y.n?.s === 3) - (x.n?.s === 2 || x.n?.s === 3) || (x.b.name || "~").localeCompare(y.b.name || "~"));
+  const list = rows.map(({ b, n }) => {
+    const s = n?.s ?? 0;
+    return `<li><button data-id="${b.id}"><span class="dot ${STATUS[s][0]}"></span>
+      <span class="nm">${esc(b.name || `${b.use[0].toUpperCase() + b.use.slice(1)} block #${b.id} (unnamed)`)}${b.essential_building ? ' <span class="badge ess">protected</span>' : ""}</span>
+      <span class="kw">${n ? n.kw.toFixed(1) : "–"} kW</span></button></li>`;
+  }).join("");
+  const focused = document.activeElement?.id === "dir-q";
+  card.innerHTML = `<button class="icon-btn close" aria-label="Close">✕</button><h3>Campus buildings</h3>
+    <input id="dir-q" class="dir-q" placeholder="Filter by name or use" value="${esc(S.directoryFilter || "")}">
+    <ul class="directory">${list}</ul>`;
+  card.hidden = false;
+  card.querySelector(".close").onclick = () => { S.directoryOpen = false; card.hidden = true; };
+  const input = card.querySelector("#dir-q");
+  input.oninput = () => { S.directoryFilter = input.value; renderDirectory(); };
+  if (focused) { input.focus(); input.setSelectionRange(input.value.length, input.value.length); }
+  card.querySelectorAll(".directory button").forEach((btn) => btn.addEventListener("click", () => {
+    S.directoryOpen = false;
+    selectBuilding({ kind: "campus", building: S.campus.buildings.find((x) => x.id === +btn.dataset.id) });
+  }));
+}
+function updateDirectory() {
+  $("building-card").querySelectorAll(".directory button").forEach((btn) => {
+    const n = campusNow(S.campus.buildings.find((x) => x.id === +btn.dataset.id));
+    if (!n) return;
+    btn.querySelector(".dot").className = "dot " + STATUS[n.s][0];
+    btn.querySelector(".kw").textContent = n.kw.toFixed(1) + " kW";
+  });
+}
+$("open-directory").addEventListener("click", () => {
+  S.directoryOpen = !S.directoryOpen;
+  if (S.directoryOpen) { S.selected = null; S.world.select(null); $("explainer").hidden = true; renderDirectory(); }
+  else $("building-card").hidden = true;
+});
+
 function renderBuilding(hit) {
   const card = $("building-card");
+  if (S.directoryOpen) return;
   if (!hit || !S.current.length || $("explainer").hidden === false) { card.hidden = true; return; }
   const r = S.current[0];
   const state = r.stateAt(player.t);
-  let idx, title, rows, note;
   if (hit.kind === "campus") {
-    const b = hit.building;
-    const meta = r.data.buildings.find((x) => x.campus_id === b.id);
-    idx = meta?.i;
-    const kw = r.frameAt(player.t).k[r.data.campus_ids.indexOf(b.id)] ?? 0;
-    title = `${esc(b.name || "Unnamed building")}${b.name ? "" : '<span class="badge">unnamed</span>'}`;
-    rows = [["Institution", b.institution || "—"], ["Use", b.use], ["Floors", `${b.floors} · ${b.height_m} m (${b.floors_source === "assumed" ? "assumed" : "OSM"})`],
-      ["Footprint", `${b.footprint_m2.toLocaleString()} m²`],
-      ["Benchmark", `${b.epi_kwh_m2_yr} kWh/m²/yr`], ["Annual energy", `${(b.annual_kwh / 1000).toFixed(0)} MWh`],
-      ["Average demand", `${b.average_kw.toFixed(1)} kW`], ["Demand now", `${kw.toFixed(1)} kW`]];
-    if (b.solar_kwp) rows.push(["Rooftop solar", `${b.solar_kwp} kW (of 500 kW campus)`]);
-    note = `Outline: ${b.source}. ${b.calibration_factor ? `Energy floor area scaled ×${b.calibration_factor} so RVCE totals match the NAAC-reported built-up area. ` : ""}${b.solar_kwp ? "Solar host listed in RVCE's BESCOM rooftop-PV report; share by roof area. " : ""}`;
-  } else {
-    idx = hit.fleetIndex;
-    const meta = r.data.buildings[idx];
-    title = esc(describeBuilding(r, S.campus, idx));
-    rows = [["Type", meta.type.replace("_", " ")], ["Participates", meta.enrolled ? "yes" : "no"], ["Protected loads", meta.critical ? "yes" : "no"]];
-    note = "A simulated household placed on a real footprint near the campus; its appliances are modelled, not surveyed.";
+    const b = hit.building, n = campusNow(b) || { s: 0, kw: 0, normal: 0 };
+    const eq = S.campus.equipment.items;
+    const status = b.essential_building && n.s === 0 ? ["essential", "Protected building · never cut · essential supply"] : STATUS[n.s];
+    const rows = (b.inventory || []).slice().sort((x, y) => y.count * y.watts - x.count * x.watts).map((it) => {
+      const spec = eq[it.key], [cls, label] = itemStatus(it, n.s, b.essential_building);
+      const tag = it.essential ? '<span class="tag ess">essential</span>' : it.flexible ? '<span class="tag flex">flexible</span>' : "";
+      return `<tr><td>${esc(spec.name)} ${tag}<div class="src"><a href="${esc(spec.url || "#")}" target="_blank" rel="noopener" title="${esc(spec.source)}">${esc(spec.evidence)}: ${esc(spec.source.slice(0, 70))}${spec.source.length > 70 ? "…" : ""}</a>
+        · ${esc(it.basis.split(";")[0])}</div></td>
+        <td class="n">${it.count.toLocaleString()}</td><td class="n">${spec.watts.toLocaleString()} W</td>
+        <td><span class="pill ${cls}">${label}</span></td></tr>`;
+    }).join("");
+    const rooms = Object.entries(b.rooms || {}).filter(([, v]) => v).map(([k, v]) => `${v} ${k.replace(/_/g, " ")}`).join(" · ");
+    card.innerHTML = `<button class="icon-btn close" aria-label="Close">✕</button>
+      <h3>${esc(b.name || "Unnamed building")}${b.essential_building ? ' <span class="badge ess">protected</span>' : ""}</h3>
+      <div class="state"><span class="dot ${status[0]}"></span>${status[1]}</div>
+      <div class="meter"><div><b>${n.kw.toFixed(1)}</b> kW now</div><div>${n.normal.toFixed(1)} kW normal</div>
+        <div>${b.connected_kw.toFixed(0)} kW installed</div><div>${b.essential_kw.toFixed(1)} kW essential</div></div>
+      <dl class="kv"><dt>Institution</dt><dd>${esc(b.institution || "—")}</dd><dt>Use</dt><dd>${esc(b.use)}</dd>
+        <dt>Floors</dt><dd>${b.floors} · ${b.height_m} m (${b.floors_source === "assumed" ? "assumed" : "OpenStreetMap"})</dd>
+        ${rooms ? `<dt>Spaces</dt><dd>${esc(rooms)}</dd>` : ""}
+        ${b.solar_kwp ? `<dt>Rooftop solar</dt><dd>${b.solar_kwp} kW of the 500 kW campus system</dd>` : ""}</dl>
+      ${rows ? `<table class="equip"><thead><tr><th>Equipment</th><th>Installed</th><th>Rating</th><th>Now</th></tr></thead><tbody>${rows}</tbody></table>` :
+        '<p class="note">Under construction: no electrical load.</p>'}
+      <p class="note">${esc(b.energy_basis || "")}. Usage factor ${S.campus.summary.calibration.usage_factor} (fraction of installed equipment running on average)
+        reproduces RVCE's April 2024 BESCOM bill: ${S.campus.summary.calibration.target_average_kw} kW average.</p>`;
+    card.querySelector(".close").addEventListener("click", () => selectBuilding(null));
+    card.hidden = false;
+    return;
   }
-  const s = idx != null ? state[idx] : 0;
-  const status = [["", "Supplied"], ["curtailed", "Flexible appliance paused"], ["open", "Feeder cut by AUFLS"], ["protected", "Protected load on backup"]][s];
-  card.innerHTML = `<button class="icon-btn close" aria-label="Close">✕</button><h3>${title}</h3>
-    <div class="state"><span class="dot ${status[0]}"></span>${status[1]}</div>
-    <dl class="kv">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join("")}</dl><p class="note">${note}</p>`;
+  const idx = hit.fleetIndex, meta = r.data.buildings[idx];
+  const s = state[idx];
+  card.innerHTML = `<button class="icon-btn close" aria-label="Close">✕</button><h3>${esc(describeBuilding(r, S.campus, idx))}</h3>
+    <div class="state"><span class="dot ${STATUS[s][0]}"></span>${STATUS[s][1]}</div>
+    <dl class="kv"><dt>Type</dt><dd>${esc(meta.type.replace("_", " "))}</dd><dt>Participates</dt><dd>${meta.enrolled ? "yes" : "no"}</dd>
+    <dt>Protected loads</dt><dd>${meta.critical ? "yes" : "no"}</dd></dl>
+    <p class="note">A simulated household placed on a real footprint near the campus; its appliances are modelled, not surveyed.</p>`;
   card.querySelector(".close").addEventListener("click", () => selectBuilding(null));
   card.hidden = false;
 }

@@ -44,6 +44,7 @@
       <span class="side-tag left" id="tag-left"></span><span class="side-tag right" id="tag-right"></span>
     </div>
     <div class="attribution" id="attribution"></div>
+    <div class="power-sum" id="power-sum" aria-live="polite"></div>
     <div class="loading" id="loading" hidden><span class="spinner"></span><span id="loading-text">Simulating…</span></div>
 
     <!-- Story -->
@@ -119,10 +120,12 @@
       <button class="chip-btn" id="cam-orbit" title="Bird's-eye orbit">3D</button>
       <button class="chip-btn" id="cam-plan" title="Plan view">Plan</button>
       <label class="chip-btn tod" title="Time of day"><span id="o-tod">13:00</span><input type="range" id="tod" min="0" max="24" step="0.25" value="13"></label>
+      <button class="chip-btn" id="open-directory" title="List every campus building">Buildings</button>
       <div class="legend">
         <span><i class="sw normal"></i>Supplied</span>
         <span><i class="sw curtailed"></i>Appliance paused</span>
-        <span><i class="sw open"></i>Feeder cut by AUFLS</span>
+        <span><i class="sw protected"></i>Essentials on UPS/DG</span>
+        <span><i class="sw open"></i>No supply</span>
       </div>
     </div>
   </main>

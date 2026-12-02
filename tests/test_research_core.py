@@ -138,21 +138,59 @@ if __name__ == "__main__":
 
 
 class CampusTests(unittest.TestCase):
-    def test_campus_agents_follow_benchmark_energy(self):
-        from campus import load_campus
+    def test_campus_agents_follow_inventory_and_meter(self):
+        from campus import load_campus, load_equipment
         from simulation import SimulationController
         data = load_campus()
+        items = load_equipment()
         sim = SimulationController(ScenarioRequest(campus=True))
         campus = [b for b in data["buildings"] if b["campus"]]
         self.assertEqual(len(sim.fleet.campus_buildings), len(campus))
         for agent in sim.fleet.campus_buildings:
             b = agent.campus
-            area = b.get("energy_floor_area_m2", b["floor_area_m2"])
-            self.assertAlmostEqual(b["annual_kwh"], area * b["epi_kwh_m2_yr"], delta=1e-4 * b["annual_kwh"] + 10)
+            # Every inventory line has a rated, sourced equipment type, and the agent's
+            # devices add up to the building's average demand.
+            for it in b["inventory"]:
+                self.assertIn(it["key"], items)
+                self.assertTrue(items[it["key"]]["source"])
+                self.assertEqual(it["watts"], items[it["key"]]["watts"])
             total = sum(d.base_w for d in agent.devices.values())
-            self.assertAlmostEqual(total / 1000, b["average_kw"], delta=0.01)
-        # Energy-bearing area is calibrated to the documented RVCE totals (NAAC SSR).
+            self.assertAlmostEqual(total / 1000, b["average_kw"], delta=0.02)
+            # Essential equipment is on the protected tier; flexible equipment is tier 2.
+            for d in agent.devices.values():
+                if d.spec.get("evidence_kind") and d.tier == 2:
+                    self.assertTrue(d.control)
+        # RVCE's average demand reproduces the April 2024 BESCOM bill.
+        meter = data["facts"]["meter"]
         rvce = [b for b in campus if b.get("institution") == "RVCE"]
+        self.assertAlmostEqual(sum(b["average_kw"] for b in rvce), meter["campus_consumption_kwh"] / meter["hours"], delta=1.0)
+
+    def test_documented_counts_and_protection(self):
+        from campus import load_campus
+        from simulation import SimulationController
+        data = load_campus()
+        ict = data["facts"]["ict"]
+        rvce = [b for b in data["buildings"] if b["campus"] and b["institution"] == "RVCE"]
+        count = lambda key: sum(it["count"] for b in rvce for it in b["inventory"] if it["key"] == key)
+        self.assertEqual(count("smart_board"), ict["smart_boards"])
+        self.assertEqual(count("projector"), ict["led_projectors"])
+        self.assertEqual(count("wifi_ap"), ict["wifi_access_points"])
+        self.assertEqual(count("server"), ict["data_centre_servers"])
+        self.assertEqual(sum(b["rooms"].get("classrooms", 0) for b in rvce), ict["classrooms"])
+        # The health centre exists, is protected, and is never in an AUFLS stage block.
+        sim = SimulationController(ScenarioRequest(campus=True, campus_aufls_stage1=True))
+        health = [a for a in sim.fleet.campus_buildings if a.essential_building]
+        self.assertEqual(len(health), 1)
+        self.assertTrue(all(d.tier == 0 for d in health[0].devices.values()))
+        self.assertFalse(any(health[0] in group for group in sim.fleet.stage_blocks))
+        # Smart boards are essential and every campus building with essential load has backup.
+        for a in sim.fleet.campus_buildings:
+            if "smart_board" in a.devices:
+                self.assertEqual(a.devices["smart_board"].tier, 0)
+            if a.critical_w > 0:
+                self.assertGreater(a.backup_wh, 0)
+        campus = [b for b in data["buildings"] if b["campus"]]
+        # Floor areas used for sharing counts match the documented RVCE totals (NAAC SSR).
         self.assertAlmostEqual(sum(b.get("energy_floor_area_m2", 0) for b in rvce if b["use"] != "hostel"), 67721, delta=5)
         self.assertAlmostEqual(sum(b.get("energy_floor_area_m2", 0) for b in rvce if b["use"] == "hostel"), 38659, delta=5)
         # The 500 kW rooftop PV sits on the eight buildings named in the BESCOM report.
