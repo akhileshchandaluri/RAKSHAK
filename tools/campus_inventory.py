@@ -71,8 +71,9 @@ def add(inv, key, count, basis):
 def assign(buildings, facts):
     """Adds ``inventory`` and ``rooms`` to campus buildings; returns the calibration record."""
     ict = facts["ict"]
-    campus = [b for b in buildings if b["campus"] and b["use"] != "construction"]
-    rvce = [b for b in campus if b["institution"] == "RVCE"]
+    campus = [b for b in buildings if b["campus"] and b["use"] not in ("construction", "shelter")]
+    # Tenants (post office, bank) are sub-metered on LT and removed from RVCE's bill.
+    rvce = [b for b in campus if b["institution"] == "RVCE" and b["use"] != "tenant"]
     acad = [b for b in rvce if b["use"] == "academic"]
     for b in buildings:
         if b["campus"]:
@@ -145,6 +146,14 @@ def assign(buildings, facts):
             homes = max(1, round(a / DENS["staff_quarters_floor_area_per_home_m2"]))
             b["rooms"]["homes"] = homes
             add(b["inventory"], "geyser", homes, "Declared: one geyser per staff home")
+        if use == "tenant":
+            add(b["inventory"], "desktop", max(2, round(a / 40)), "Declared: counters and offices, one computer per 40 m2")
+        # Essential safety equipment in every building: exit signage and CCTV.
+        add(b["inventory"], "exit_sign", b["floors"] * DENS["exit_signs_per_floor"], "Declared: two exit signs per floor (NBC egress signage)")
+        add(b["inventory"], "cctv_camera", max(1, round(a / DENS["cctv_floor_area_m2"])), "Declared: one camera per 400 m2 of floor")
+        for name, n in DENS["ult_freezers"].items():
+            if (b["name"] or "") == name and b is max((x for x in campus if x["name"] == name), key=area_of):
+                add(b["inventory"], "ult_freezer", n, "Declared: research sample freezers in this department")
         if use == "health":
             for key, n in (("vaccine_fridge", 1), ("o2_concentrator", 1), ("patient_monitor", 2), ("split_ac", 1)):
                 add(b["inventory"], key, n, "Declared: campus health centre minimum equipment")
@@ -170,14 +179,21 @@ def assign(buildings, facts):
             else:
                 other += w
     u = (target_kw * 1000 - always) / other
+    # Tenants: their own factor, fitted to the LT sub-meter reading on the same bill.
+    tenants = [b for b in campus if b["use"] == "tenant"]
+    t_all = sum(it["count"] * ITEMS[it["key"]]["watts"] for b in tenants for it in b["inventory"] if it["key"] not in ALWAYS_ON)
+    t_on = sum(it["count"] * ITEMS[it["key"]]["watts"] for b in tenants for it in b["inventory"] if it["key"] in ALWAYS_ON)
+    u_tenant = max(0.0, (meter["lt_tenant_kwh"] / meter["hours"] * 1000 - t_on) / t_all) if t_all else u
     # The health centre is protected: its equipment is assumed always available (u = 1
     # would overstate use; it shares the campus factor except always-on medical items).
     for b in (x for x in buildings if x["campus"]):
         b["essential_building"] = b["use"] == "health"
+        if b["use"] == "shelter":
+            b["inventory"] = []
         conn = ess = avg = ess_avg = 0.0
         for it in b["inventory"]:
             spec = ITEMS[it["key"]]
-            frac = 1.0 if it["key"] in ALWAYS_ON else u
+            frac = 1.0 if it["key"] in ALWAYS_ON else (u_tenant if b["use"] == "tenant" else u)
             it.update(watts=spec["watts"], essential=bool(spec["essential"] or b["essential_building"]),
                       flexible=bool(spec["flexible"] and not b["essential_building"]),
                       running=round(it["count"] * frac, 3))
@@ -191,12 +207,15 @@ def assign(buildings, facts):
         b["essential_average_kw"] = round(ess_avg / 1000, 2)
         b["average_kw"] = round(avg / 1000, 2)
         b["annual_kwh"] = round(avg / 1000 * 8760)
-        b["energy_basis"] = ("Equipment inventory x rating x usage factor fitted to RVCE's April 2024 BESCOM bill"
+        b["energy_basis"] = ("Equipment inventory x rating x usage factor fitted to the LT sub-meter (bank, post office, BSNL) on RVCE's April 2024 bill"
+                             if b["use"] == "tenant" else
+                             "Equipment inventory x rating x usage factor fitted to RVCE's April 2024 BESCOM bill"
                              if b["institution"] == "RVCE" else
                              "Equipment inventory (RVCE densities) x usage factor fitted to RVCE's bill; not on RVCE's meter")
     rvce_avg = sum(b["average_kw"] for b in rvce)
     return {
         "usage_factor": round(u, 4),
+        "tenant_usage_factor": round(u_tenant, 4),
         "target_average_kw": round(target_kw, 1),
         "model_average_kw": round(rvce_avg, 1),
         "always_on_kw": round(always / 1000, 1),

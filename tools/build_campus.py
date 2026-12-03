@@ -50,6 +50,9 @@ EPI = {   # kWh/m2/yr, BEE / UNDP-GEF benchmarks, Moderate climate zone
     "sports": (94, "Proxy: BEE Office <50 % AC"),
     "residential": (94, "Proxy: BEE Office <50 % AC"),
     "construction": (0, "Under construction: no load"),
+    "shelter": (0, "Open canopy: no load"),
+    "tenant": (94, "Proxy: BEE Office <50 % AC"),
+    "shop": (94, "Proxy: BEE Office <50 % AC"),
     "other": (94, "Proxy: BEE Office <50 % AC"),
 }
 DEFAULT_FLOORS = {"academic": 3, "library": 3, "admin": 3, "hostel": 4, "food": 2, "health": 2,
@@ -223,6 +226,44 @@ def main():
     for b in hosts:
         b["solar_kwp"] = round(solar["capacity_kw"] * b["footprint_m2"] / roof, 1)
         b["solar_source"] = solar["source"] + " (share by roof area: assumed)"
+
+    # Unnamed campus buildings: use OpenStreetMap evidence before falling back to a label.
+    #  * named points inside the footprint (post office, bank ATM, shop) give name and use;
+    #  * amenity=library on the outline gives "Library"; building=roof is a canopy (no load).
+    pois = [(Point(*local(e["lat"], e["lon"])), e["tags"]) for e in osm
+            if e["type"] == "node" and e.get("tags", {}).get("name")]
+    for b in out_buildings:
+        if not b["campus"] or b["name"]:
+            continue
+        poly = Polygon(b["polygon"]).buffer(3)
+        inside = [tg for pt, tg in pois if poly.contains(pt)]
+        tags = next((e.get("tags", {}) for e in osm if f"{e['type']}/{e['id']}" == b["key"]), {})
+        if inside:
+            def label(tg):
+                n = tg["name"]
+                if tg.get("amenity") == "post_office" and n.lower().endswith("post"):
+                    return n + " Office"
+                if tg.get("shop"):
+                    return f"{n} ({tg['shop']} shop)"
+                return n
+            b["name"] = " & ".join(label(tg) for tg in inside)
+            b["use"] = "tenant" if any(tg.get("amenity") in ("post_office", "bank", "atm") for tg in inside) else "shop"
+            b["name_source"] = "OpenStreetMap points inside the footprint"
+        elif tags.get("amenity") == "library":
+            b["name"], b["use"], b["name_source"] = "Library", "library", "OpenStreetMap amenity=library (name:kn ಗ್ರಂಥಾಲಯ)"
+        elif tags.get("building") == "roof":
+            b["name"], b["use"], b["name_source"] = "Roofed canopy", "shelter", "OpenStreetMap building=roof"
+        if b["use"] in ("tenant", "shop", "shelter", "library"):
+            b["epi_kwh_m2_yr"], b["epi_source"] = EPI.get(b["use"], EPI["other"])
+
+    # Buildings no public source names get a descriptive label (the name stays empty):
+    # "Unnamed block near <nearest named campus building>". Real names go in overrides.json.
+    named = [b for b in out_buildings if b["campus"] and b["name"] and b["use"] != "shelter"]
+    for b in out_buildings:
+        if b["campus"] and not b["name"] and named:
+            near = min(named, key=lambda n: math.dist(n["centroid"], b["centroid"]))
+            kind = "Small structure" if b["footprint_m2"] < 120 else "Unnamed block"
+            b["label"] = f"{kind} near {near['name']}"
 
     # ------------------------------------------------------------ equipment and meter
     calibration = campus_inventory.assign(out_buildings, FACTS)

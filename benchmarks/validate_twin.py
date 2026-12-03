@@ -98,6 +98,7 @@ def replay_event(event, mode):
                    initial_frequency_hz=event["initial_hz"])
     campus = sim.fleet.campus_buildings
     worst = Counter()
+    paused_peak = 0
     essential_lost = False
     protected_ok = True
     next_sample = 0.0
@@ -106,6 +107,7 @@ def replay_event(event, mode):
         if sim.grid.t >= next_sample:
             states = [_state(b, sim.grid.collapsed) for b in campus]
             worst = max(worst, Counter(states), key=lambda c: c[2] + c[3])
+            paused_peak = max(paused_peak, states.count(1))
             for b, s in zip(campus, states):
                 if getattr(b, "essential_building", False) and s != 0:
                     protected_ok = False
@@ -117,7 +119,8 @@ def replay_event(event, mode):
         "mode": mode, "nadir_hz": m["nadir"], "aufls_stages": m["ufls_stages_tripped"],
         "customers_interrupted": m["customers_interrupted"],
         "campus_off_grid_peak": worst[2] + worst[3], "campus_on_backup_peak": worst[3],
-        "campus_dark_peak": worst[2], "medical_centre_always_supplied": protected_ok,
+        "campus_dark_peak": worst[2], "campus_buildings_with_appliances_paused_peak": paused_peak,
+        "medical_centre_always_supplied": protected_ok,
         "essential_circuits_never_lost": not essential_lost,
     }
 

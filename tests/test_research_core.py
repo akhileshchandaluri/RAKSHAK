@@ -162,8 +162,11 @@ class CampusTests(unittest.TestCase):
                     self.assertTrue(d.control)
         # RVCE's average demand reproduces the April 2024 BESCOM bill.
         meter = data["facts"]["meter"]
-        rvce = [b for b in campus if b.get("institution") == "RVCE"]
+        rvce = [b for b in campus if b.get("institution") == "RVCE" and b["use"] != "tenant"]
         self.assertAlmostEqual(sum(b["average_kw"] for b in rvce), meter["campus_consumption_kwh"] / meter["hours"], delta=1.0)
+        # Tenants (post office, bank) reproduce the LT sub-meter on the same bill.
+        tenants = [b for b in campus if b["use"] == "tenant"]
+        self.assertAlmostEqual(sum(b["average_kw"] for b in tenants), meter["lt_tenant_kwh"] / meter["hours"], delta=0.05)
 
     def test_documented_counts_and_protection(self):
         from campus import load_campus
@@ -183,6 +186,34 @@ class CampusTests(unittest.TestCase):
         self.assertEqual(len(health), 1)
         self.assertTrue(all(d.tier == 0 for d in health[0].devices.values()))
         self.assertFalse(any(health[0] in group for group in sim.fleet.stage_blocks))
+        # RVCE is one 11 kV feeder: stage 1 is the whole campus except the health centre, and
+        # every RVCE building is the same customer and enrolled.
+        feeder = sim.fleet.stage_blocks[0]
+        self.assertEqual(set(feeder), set(sim.fleet.campus_buildings) - set(health))
+        rvce = [a for a in sim.fleet.campus_buildings if a.campus["use"] not in ("tenant", "shop")]
+        self.assertEqual({a.customer_id for a in rvce}, {"rvce"})
+        self.assertTrue(all(a.enrolled for a in rvce))
+
+    def test_campus_feeder_trip_gives_scheme_relief(self):
+        # Locally the whole RVCE feeder opens; for frequency the stage delivers its 5 % share.
+        from simulation import SimulationController
+        sim = SimulationController(ScenarioRequest(campus=True, campus_aufls_stage1=True, mode="ufls",
+                                                   generation_loss=0.05, grid_inertia_h=3.0, mechanical_gain=0.15))
+        while sim.grid.t < 20 and not sim.fleet.ufls_feeder_tripped[0]:
+            sim.step(measure_nilm=False)
+        self.assertTrue(sim.fleet.ufls_feeder_tripped[0])
+        self.assertTrue(all(not b.energized for b in sim.fleet.stage_blocks[0]))
+        quota = sim.fleet.cfg.ufls_relief[0] * sim.fleet.baseline_macro_w
+        self.assertAlmostEqual(sim.fleet.ufls_relief_w[0], quota, delta=0.02 * quota)
+        # Essential circuits of the cut buildings stay on backup.
+        self.assertTrue(any(b.on_backup for b in sim.fleet.stage_blocks[0]))
+
+    def test_campus_equipment_backup_areas_and_solar(self):
+        from campus import load_campus
+        from simulation import SimulationController
+        data = load_campus()
+        rvce = [b for b in data["buildings"] if b["campus"] and b["institution"] == "RVCE"]
+        sim = SimulationController(ScenarioRequest(campus=True))
         # Smart boards are essential and every campus building with essential load has backup.
         for a in sim.fleet.campus_buildings:
             if "smart_board" in a.devices:

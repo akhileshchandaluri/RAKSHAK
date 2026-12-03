@@ -118,9 +118,9 @@ function placeLabels() {
     const sel = S.selected?.kind === "campus" && S.selected.building.id === b.id;
     if (s === 0 && !sel && !b.essential_building) continue;
     const kw = frame.k[r.data.campus_ids.indexOf(b.id)] ?? 0;
-    const nm = esc(b.name || "Block " + b.id);
+    const nm = esc(b.name || b.label || "Block " + b.id);
     const text = s === 2 ? `<b>No supply</b> · ${nm}` : s === 3 ? `<b>Grid cut · essentials on DG</b> · ${nm}`
-      : s === 1 ? `<b>AC paused</b> · ${nm}` : b.essential_building ? `<span class="cross">✚</span> <b>Protected</b> · ${nm} · ${kw.toFixed(1)} kW` : `${nm} · ${kw.toFixed(0)} kW`;
+      : s === 1 ? `<b>Appliances paused</b> · ${nm}` : b.essential_building ? `<span class="cross">✚</span> <b>Protected</b> · ${nm} · ${kw.toFixed(1)} kW` : `${nm} · ${kw.toFixed(0)} kW`;
     items.push({ b, cls: s === 2 ? "open" : s === 3 ? "protected" : s === 1 ? "curtailed" : b.essential_building ? "essential" : "", sel, text });
   }
   // Simple collision avoidance: nudge a label upwards until it clears those already placed.
@@ -194,13 +194,14 @@ function renderPowerSummary() {
 function renderDirectory() {
   const card = $("building-card");
   const q = (S.directoryFilter || "").toLowerCase();
-  const rows = S.campus.buildings.filter((b) => b.campus && (!q || (b.name || "").toLowerCase().includes(q) || b.use.includes(q)))
+  const rows = S.campus.buildings.filter((b) => b.campus && (!q || (b.name || b.label || "").toLowerCase().includes(q) || b.use.includes(q)))
     .map((b) => ({ b, n: campusNow(b) }))
-    .sort((x, y) => (y.n?.s === 2 || y.n?.s === 3) - (x.n?.s === 2 || x.n?.s === 3) || (x.b.name || "~").localeCompare(y.b.name || "~"));
+    .sort((x, y) => (y.n?.s === 2 || y.n?.s === 3) - (x.n?.s === 2 || x.n?.s === 3) || !!y.b.name - !!x.b.name
+      || (x.b.name || x.b.label || "").localeCompare(y.b.name || y.b.label || ""));
   const list = rows.map(({ b, n }) => {
     const s = n?.s ?? 0;
     return `<li><button data-id="${b.id}"><span class="dot ${STATUS[s][0]}"></span>
-      <span class="nm">${esc(b.name || `${b.use[0].toUpperCase() + b.use.slice(1)} block #${b.id} (unnamed)`)}${b.essential_building ? ' <span class="badge ess">protected</span>' : ""}</span>
+      <span class="nm">${esc(b.name || b.label || "Unnamed block")}${b.essential_building ? ' <span class="badge ess">protected</span>' : ""}</span>
       <span class="kw">${n ? n.kw.toFixed(1) : "–"} kW</span></button></li>`;
   }).join("");
   const focused = document.activeElement?.id === "dir-q";
@@ -251,7 +252,7 @@ function renderBuilding(hit) {
     }).join("");
     const rooms = Object.entries(b.rooms || {}).filter(([, v]) => v).map(([k, v]) => `${v} ${k.replace(/_/g, " ")}`).join(" · ");
     card.innerHTML = `<button class="icon-btn close" aria-label="Close">✕</button>
-      <h3>${esc(b.name || "Unnamed building")}${b.essential_building ? ' <span class="badge ess">protected</span>' : ""}</h3>
+      <h3>${esc(b.name || b.label || "Unnamed building")}${b.essential_building ? ' <span class="badge ess">protected</span>' : ""}</h3>
       <div class="state"><span class="dot ${status[0]}"></span>${status[1]}</div>
       <div class="meter"><div><b>${n.kw.toFixed(1)}</b> kW now</div><div>${n.normal.toFixed(1)} kW normal</div>
         <div>${b.connected_kw.toFixed(0)} kW installed</div><div>${b.essential_kw.toFixed(1)} kW essential</div></div>

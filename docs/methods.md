@@ -48,6 +48,11 @@ This file lists every model in Rakshak v2, the source it comes from, and what is
 | Lift, 544 kg, 1 m/s | 4.45 kW | Traction sizing relation, CIBSE Guide D (engineering; inputs declared) |
 | Server / HPC node | 500 W / 2 kW | Declared: no public rating for RVCE's machines |
 | Medical equipment | as in the clinic model | WHO PQS, UNICEF, manufacturer pages |
+| Emergency exit sign | 5 W | ENERGY STAR exit sign criteria (programme) |
+| CCTV IP camera | 6.5 W | Hikvision DS-2CD2143G2-I datasheet |
+| -80 °C research freezer | 390 W average | Thermo Scientific TDE factsheet, 9.4 kWh/day (datasheet) |
+
+**Names.** 52 buildings are named in OpenStreetMap. Four more come from OpenStreetMap evidence: points inside the footprint (R V Vidyanikethan Post Office and Kotak Mahindra Bank, which are the LT tenants on the bill; a stationery shop), amenity=library, and building=roof (a canopy with no load). The remaining 11 have no public name and are labelled by location (`docs/unnamed_buildings.png`).
 
 **Counts.**
 - **Documented (NAAC SSR 2024):** 122 classrooms, 95 smart boards, 27 projectors, 14 seminar halls, 155 labs (73 computer labs), 2,499 desktops, 11 servers + 1 HPC, 140 Wi-Fi access points, 9 lifts, and 1,185 + 95 hostel rooms. These are shared between buildings by floor area, with computer labs weighted towards computing-named buildings.
@@ -55,7 +60,7 @@ This file lists every model in Rakshak v2, the source it comes from, and what is
 - **Declared densities**, each shown as "Declared" in the twin: fans per 10 m², ACs in seminar halls, computer labs, offices and library, two geysers per hostel floor, one pump per hostel block.
 
 **Essential circuit.**
-- **Always on the UPS/generator-backed circuit:** smart boards, projectors, servers, Wi-Fi, lifts, water pumps, and everything in the Medical Centre (OSM way 695545711).
+- **Always on the UPS/generator-backed circuit:** smart boards, projectors, servers, Wi-Fi, lifts, water pumps, emergency exit signs and CCTV in every building, research freezers (Biotechnology, Chemical Engineering), and everything in the Medical Centre (OSM way 695545711).
 - **Sizing check:** RVCE documents 980 kVA of generators (784 kW at 0.8 pf); the essential connected load is 87 kW.
 - **Protected feeder:** the Medical Centre is never placed in an AUFLS block.
 
@@ -76,7 +81,7 @@ The implied intensity is about 35 kWh/m²/yr, a third of the BEE institute bench
 - **Recorded Indian events.** Replaying Rajasthan 15 May 2023 and Khavda 13 May 2026 with the campus included gives:
   - simulated nadirs of 49.398 and 49.393 Hz, against recorded 49.40 and 49.39 Hz;
   - AUFLS stage 1 operating, as recorded;
-  - under AUFLS alone, 7 campus blocks lose grid supply (essential circuits continue on the generators);
+  - under AUFLS alone, the whole RVCE feeder trips: all non-protected buildings lose grid supply and keep only their essential circuits on the generators;
   - under NP-MRD and the hybrid, no campus block loses supply;
   - the Medical Centre supplied in every case.
 
@@ -89,7 +94,8 @@ The implied intensity is about 35 kWh/m²/yr, a third of the BEE institute bench
 - Communication: latency, jitter and loss are abstract parameters (E2), not a model of a specific network.
 - Campus: floors not tagged in OSM use a per-use default; 3.5 m per floor; use is classified from the building name; energy floor area is scaled to the NAAC totals (factor about 0.54 for non-hostel RVCE buildings, 2.14 for hostels, because OSM floor tags undercount hostel storeys); AC is 30 % of average demand; streetlight spacing is illustrative.
 - Building demand uses the April 2024 average; time of day changes only the lighting shown in the twin.
-- RVCE has one 11 kV HT connection. Splitting campus buildings into AUFLS feeder blocks is a demonstration assumption (Explore: "Campus on AUFLS stage-1 feeder").
+- RVCE has one 11 kV HT connection, modelled as one feeder on AUFLS stage 1 (declared; Explore: "Campus on AUFLS stage-1 feeder"). The Medical Centre is assumed to be on a protected supply.
+- Frequency coupling of the feeder trip: locally the whole RVCE feeder (about 600 kW) opens, but nationally stage 1 sheds 5 % of load spread over many feeders. The part of the RVCE feeder above the area's 5 % share stays in the power balance (`feeder_excess_w`), so the frequency sees the scheme's relief. RVCE counts as one customer (one HT consumer) and enrols its flexible equipment; tenants (post office, bank, shop) are separate customers and not enrolled.
 
 ## To verify before submission
 

@@ -33,7 +33,7 @@ import numpy as np
 from scipy.optimize import Bounds, LinearConstraint, milp
 
 from nadir_predictor import SFRObserver
-from policies.base import DispatchPolicy
+from policies.base import customer, DispatchPolicy
 from policies.comms import CommandChannel
 from policies.heuristic import manage_absorption
 
@@ -157,7 +157,7 @@ class NadirPredictivePolicy(DispatchPolicy):
     def _select(self, candidates, target_w, now):
         """Covering knapsack: min new customers interrupted, then thermal/charging slack."""
         n = len(candidates)
-        households = sorted({b.idx for b, _ in candidates})
+        households = sorted({customer(b) for b, _ in candidates}, key=str)
         index = {h: j for j, h in enumerate(households)}
         m = len(households)
         risk = np.array([d.thermal.comfort_risk(now) if getattr(d, "thermal", None) else 0.5
@@ -175,7 +175,7 @@ class NadirPredictivePolicy(DispatchPolicy):
         link = np.zeros((n, n + m))
         for i, (b, _) in enumerate(candidates):
             link[i, i] = 1.0
-            link[i, n + index[b.idx]] = -1.0
+            link[i, n + index[customer(b)]] = -1.0
         constraints = [LinearConstraint(np.array(rows), lower, upper),
                        LinearConstraint(link, -np.inf, 0.0)]
         result = milp(c, constraints=constraints, integrality=np.ones(n + m),
@@ -203,14 +203,15 @@ class NadirPredictivePolicy(DispatchPolicy):
         for building, device in chosen:
             reasons.append({
                 "building": building.idx, "appliance": device.name, "kw": round(device.base_w / 1000, 2),
-                "new_customer": building.idx not in self.event_households,
+                "new_customer": customer(building) not in self.event_households,
+                "customer": str(customer(building)),
                 "min_off_s": device.lockout_duration,
                 "deferred_kwh_bound": round(device.base_w * device.lockout_duration / 3.6e6, 3),
                 "comfort_risk": round(device.thermal.comfort_risk(now), 3) if getattr(device, "thermal", None) else None,
             })
             relief_w += device.base_w
             self._send(fleet, now, "off", building, device)
-            self.event_households.add(building.idx)
+            self.event_households.add(customer(building))
         self._record_shed(fleet, now, candidates, target_w, relief_w, reasons)
         if self.actuation_delay_s > 0:
             self.in_flight.append((now + self.actuation_delay_s, -relief_w / fleet.baseline_macro_w))
@@ -221,7 +222,7 @@ class NadirPredictivePolicy(DispatchPolicy):
         fleet.audit["actual_relief_w"] = round(relief_w)
         fleet.largest_relief_shortfall_w = max(fleet.largest_relief_shortfall_w, target_w - relief_w)
         fleet._event(now, "shed",
-                     f"NP-MRD shed {len(chosen)} loads in {len({b.idx for b, _ in chosen})} homes "
+                     f"NP-MRD shed {len(chosen)} loads in {len({customer(b) for b, _ in chosen})} customers "
                      f"({relief_w / 1000:.1f} kW) at {frequency:.2f} Hz; predicted nadir "
                      f"{self.last_prediction['predicted_min_hz']:.3f} Hz",
                      target_w=round(target_w), delivered_w=round(relief_w), trigger="predicted nadir")
@@ -242,7 +243,7 @@ class NadirPredictivePolicy(DispatchPolicy):
                    f"{'s' if len(stages) > 1 else ''} {', '.join(str(k + 1) for k in stages)} would open "
                    f"{blocks} feeder blocks.") if stages else (
                    f"Without action the model predicted {ctx['base']:.3f} Hz, below the {ctx['target']:.2f} Hz target.")
-        new_customers = sum(1 for r in reasons if r["new_customer"])
+        new_customers = len({r["customer"] for r in reasons if r["new_customer"]})
         fleet.decisions.append({
             "t": round(now, 2), "kind": "shed", "policy": self.name,
             "f": round(ctx["f"], 3), "rocof": round(ctx["rocof"], 3),
@@ -251,7 +252,7 @@ class NadirPredictivePolicy(DispatchPolicy):
             "predicted_min_with": round(with_min, 3),
             "relief_requested_kw": round(target_w / 1000, 2), "relief_delivered_kw": round(relief_w / 1000, 2),
             "eligible_kw": round(ctx["available_w"] / 1000, 1), "eligible_appliances": len(candidates),
-            "eligible_customers": len({b.idx for b, _ in candidates}),
+            "eligible_customers": len({customer(b) for b, _ in candidates}),
             "chosen": reasons, "delay_s": self.actuation_delay_s,
             "traj_step_s": 0.25,
             "traj_without": self.observer.trajectory_series(ctx["deficit"], 0.0, 0.0),
@@ -259,7 +260,7 @@ class NadirPredictivePolicy(DispatchPolicy):
             "counterfactual": avoided,
             "summary": (f"Asked for the smallest relief keeping the predicted minimum at or above "
                         f"{ctx['target']:.2f} Hz: {target_w / 1000:.1f} kW. Chose {len(reasons)} appliance(s) in "
-                        f"{len({r['building'] for r in reasons})} home(s) ({new_customers} newly affected) out of "
+                        f"{len({r['customer'] for r in reasons})} customer(s) ({new_customers} newly affected; RVCE counts as one) out of "
                         f"{len(candidates)} eligible, preferring fewest new customers, then least guaranteed "
                         f"deferred energy, then most comfort slack."),
         })

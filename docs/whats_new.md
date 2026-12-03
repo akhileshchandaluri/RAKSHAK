@@ -45,6 +45,7 @@ Its control rule switched appliances off in proportion to how far frequency had 
 - **Inventories:** all 67 campus buildings have equipment lists. RVCE's documented classrooms, smart boards, projectors, computer labs, desktops, data centre, Wi-Fi and lifts are reproduced exactly, and every rating cites a datasheet, programme or utility source.
 - **Calibration:** one usage factor reproduces RVCE's real April 2024 electricity bill. The old benchmark-based estimate was about three times too high.
 - **Visibility:** lit windows mean a building is supplied. Violet means the grid is cut and only essential circuits run on the generators; dark means no supply. A campus power bar, a **Buildings** directory and a per-building equipment table show live status.
+- **Whole-campus feeder:** RVCE is one 11 kV feeder, so when AUFLS stage 1 operates the whole campus loses the grid together; essentials stay on the generators.
 - **Protection:** the Medical Centre is protected and never loses power. Smart boards, servers, network, lifts and pumps are always supplied.
 - **Validation:** the Rajasthan 2023 and Khavda 2026 events, replayed with the campus included, match the recorded nadirs within 0.003 Hz.
 

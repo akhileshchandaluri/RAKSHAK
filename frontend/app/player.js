@@ -42,11 +42,15 @@ export class Replay {
   countersAt(t) {
     let affected = 0, cut = 0, paused = 0;
     const state = this.stateAt(t);
+    // RVCE is one HT consumer: all campus buildings together count as one customer.
+    const campusIdx = this.campusIdx ??= new Set(this.data.buildings.filter((x) => x.campus_id != null).map((x) => x.i));
+    let campusHit = false;
     for (let b = 0; b < this.n; b++) {
-      if (this.firstAffected[b] <= t) affected++;
+      if (this.firstAffected[b] <= t) { if (campusIdx.has(b)) campusHit = true; else affected++; }
       if (state[b] === 2) cut++;
       if (state[b] === 1) paused++;
     }
+    if (campusHit) affected++;
     const stages = new Set(this.data.decisions.filter((d) => d.kind === "aufls" && d.t <= t).map((d) => d.stage)).size;
     let fmin = 50;
     for (let i = 0; i <= this.frameIndex(t); i++) fmin = Math.min(fmin, this.frames[i].f);

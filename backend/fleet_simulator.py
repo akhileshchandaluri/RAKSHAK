@@ -252,6 +252,7 @@ class FleetSimulator:
         if getattr(self, "campus_enabled", False):
             from campus import add_campus
             self.campus_buildings = add_campus(self, BuildingAgent, SimulatedDevice, self.campus_ac_share)
+
         for item in self.inventory["items"]:
             if item["building_id"] >= len(self.macro_fleet):
                 continue
@@ -274,16 +275,20 @@ class FleetSimulator:
                 building.backup_wh = campus_backup_wh(building)    # UPS / DG-backed protected circuit
         self.baseline_macro_w = sum(b.get_total_power_w(0.0) for b in self.macro_fleet)
         self.ufls_feeder_tripped = [False] * 4
+        self.feeder_excess_w = 0.0
         self.stage_blocks = []
         remaining = [b for b in self.macro_fleet if b.b_type not in {"clinic", "cold_chain", "water_service", "campus"}]
+        fractions = list(self.cfg.ufls_relief)
         if getattr(self, "campus_aufls_stage1", False):
-            # Declared assumption: campus blocks are served by the feeder assigned to AUFLS
-            # stage 1 and fill that stage's relief quota first.
-            # The health centre (essential building) is on a protected feeder, as AUFLS
-            # schemes exclude feeders serving hospitals.
-            remaining = [b for b in self.campus_buildings if not getattr(b, "essential_building", False)
-                         and b.get_total_power_w(0) > 0] + remaining
-        for fraction in self.cfg.ufls_relief:
+            # Declared assumption: RVCE's single 11 kV HT feeder is on AUFLS stage 1, so a
+            # stage-1 operation disconnects the whole campus at once. The health centre
+            # (essential building) is on a protected supply, as AUFLS schemes exclude
+            # feeders serving hospitals. Locally the whole feeder opens; for frequency the
+            # stage still delivers the scheme's share (see feeder_excess_w), because
+            # nationally that share is spread over many feeders.
+            self.stage_blocks.append([b for b in self.campus_buildings if not getattr(b, "essential_building", False)])
+            fractions = fractions[1:]
+        for fraction in fractions:
             group, watts = [], 0.0
             while remaining and watts < fraction * self.baseline_macro_w:
                 b = remaining.pop(0)
@@ -351,7 +356,14 @@ class FleetSimulator:
                 self.power_dirty = True
                 self.ufls_feeder_tripped[stage] = True
                 group = self.stage_blocks[stage]
-                self.ufls_relief_w[stage] += sum(b.get_total_power_w(now) for b in group)
+                block_w = sum(b.get_total_power_w(now) for b in group)
+                if getattr(self, "campus_aufls_stage1", False) and stage == 0:
+                    # The RVCE feeder is larger than this area's stage-1 share: the excess is
+                    # load the rest of the grid would not have shed, so it stays in the balance.
+                    quota_w = self.cfg.ufls_relief[0] * self.baseline_macro_w
+                    self.feeder_excess_w = max(0.0, block_w - quota_w)
+                    block_w -= self.feeder_excess_w
+                self.ufls_relief_w[stage] += block_w
                 self.ufls_trips += len(group)
                 for building in group:
                     building.energized = False
@@ -377,6 +389,7 @@ class FleetSimulator:
                         if device.is_on:
                             device.t_on = now
             self.power_dirty = True
+            self.feeder_excess_w = 0.0
             self.ufls_feeder_tripped = [False] * 4
             self.ufls_stage_timers = [0.0] * 4
             self.restore_stable_s = 0.0
@@ -438,11 +451,11 @@ class FleetSimulator:
                         d.turn_on(current_t)
                         d.reason = "Requested load started after supply and lockout checks"
         policy.on_step(self, current_t, grid_freq)
-        total_w = self.total_power(current_t)
+        total_w = self.total_power(current_t) + self.feeder_excess_w
         if policy.dispatches and current_t + 1e-9 >= self.next_dispatch:
             self.next_dispatch = current_t + self.cfg.dispatch_interval_s
             policy.dispatch(self, current_t, grid_freq, rocof, supply, available,
                             total_w / self.baseline_macro_w + external_demand, allow_absorption)
             self.power_dirty = True
-            total_w = self.total_power(current_t)
+            total_w = self.total_power(current_t) + self.feeder_excess_w
         return total_w / self.baseline_macro_w
