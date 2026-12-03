@@ -88,7 +88,8 @@ class SimulationController:
         for building in self.fleet.macro_fleet:
             for device in building.devices.values():
                 spec = THERMAL_SPECS.get(device.spec.get("catalog_key", device.key))
-                device.thermal = ThermalState(spec, self.scenario.ambient_c, power_w=device.base_w) if spec else None
+                real_w = device.base_w   # campus: undo representation weight
+                device.thermal = ThermalState(spec, self.scenario.ambient_c, power_w=real_w) if spec else None
                 if spec:
                     self.thermal_devices.append((building, device))
         self.next_thermal = 0.0
@@ -197,10 +198,10 @@ class SimulationController:
                 if device.user_wants or device.shed_at is not None:
                     device.thermal.step(interval, running, now)
                 if device.shed_at is not None and device.tier == 2 and building.energized:
-                    self.curtailed_households.add(building.idx)
+                    self.curtailed_households.add(self._customer(building))
             for building in fleet.macro_fleet:
                 if not building.energized or grid.collapsed:
-                    self.disconnected_households.add(building.idx)
+                    self.disconnected_households.add(self._customer(building))
         if measure_nilm:
             building = fleet.micro_buildings[self.selected]
             watts = (building.critical_w if building.on_backup else
@@ -208,6 +209,11 @@ class SimulationController:
             event = self.nilm.feed_sample(grid.t, watts, watts / 230)
             if event is not None:
                 self.nilm_event = event
+
+    @staticmethod
+    def _customer(building):
+        """Customer identity for SAIFI-style counting: RVCE is one HT consumer."""
+        return getattr(building, "customer_id", building.idx)
 
     @staticmethod
     def _campus_state(building, grid):

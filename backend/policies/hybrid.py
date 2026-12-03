@@ -24,6 +24,7 @@ Refinement (central): NP-MRD continues as usual; it restores surplus relief and 
 import numpy as np
 
 from nadir_predictor import SFRObserver
+from policies.base import customer
 from policies.np_mrd import NadirPredictivePolicy
 
 LEVELS_PU = tuple(round(0.01 * k, 2) for k in range(1, 31))   # 0.01 ... 0.30
@@ -121,7 +122,7 @@ class HybridPolicy(NadirPredictivePolicy):
                 device.shed_at = now
                 device.restore_at = now + device.lockout_duration
             device.reason = "Hybrid: pre-armed local RoCoF trigger"
-            self.event_households.add(building.idx)
+            self.event_households.add(customer(building))
             tripped.append({"building": building.idx, "appliance": device.name,
                             "kw": round(device.base_w / 1000, 2), "armed_rocof": round(float(armed_value[i]), 3)})
             count += 1

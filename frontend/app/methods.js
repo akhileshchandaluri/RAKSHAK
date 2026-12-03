@@ -34,7 +34,8 @@ export function renderMethods(root) {
     <li>Buildings OpenStreetMap does not map: Microsoft Global ML Building Footprints (ODbL).</li>
     <li>Building equipment: RVCE's documented counts (NAAC SSR 2024: 122 classrooms, 95 smart boards, 27 projectors, 155 labs incl. 73 computer labs, 2,499 desktops, data centre, 140 Wi-Fi points, 9 lifts, 1,280 hostel rooms), shared by floor area; lighting by the lumen method; declared densities where no count is published. Ratings: EESL UJALA and fan programmes, manufacturer datasheets (Dahua, Epson, HPE Aruba), MePDCL utility values.</li>
     <li>Calibration: one usage factor (0.233) reproduces RVCE's April 2024 BESCOM bill: 262,800 kWh import, minus 3,230 kWh sub-metered tenants, plus 51,680 kWh rooftop solar = 432 kW average (contract demand 740 kVA, maximum demand 566 kVA).</li>
-    <li>Essential supply: smart boards, projectors, servers, network, lifts, water pumps and the Medical Centre run from the UPS and 980 kVA generators (SSR); the Medical Centre is never in an AUFLS block.</li>
+    <li>Essential supply: smart boards, projectors, servers, network, lifts, water pumps, exit signs (ENERGY STAR, 5 W), CCTV (Hikvision datasheet, 6.5 W), research freezers (Thermo Scientific, 390 W) and the whole Medical Centre run from the UPS and 980 kVA generators (SSR); the Medical Centre is never in an AUFLS block.</li>
+    <li>Names: 52 buildings from OpenStreetMap; post office and bank, a stationery shop, a library and a canopy from OpenStreetMap points and tags; 11 have no public name and are labelled by location.</li>
     <li>Validation: replaying Rajasthan 2023 and Khavda 2026 with the campus included reproduces the recorded nadirs within 0.003 Hz and AUFLS stage 1 operating.</li>
     <li>Rooftop solar: 500 kW on the eight buildings named in RVCE's BESCOM SRTPV commissioning report, shared by roof area.</li>
     <li>Photoreal view: Google Photorealistic 3D Tiles through Cesium ion. Model view ground: Esri World Imagery (Maxar, Earthstar Geographics).</li>
@@ -46,7 +47,7 @@ export function renderMethods(root) {
     <li>Floor counts not tagged in OpenStreetMap use a default per building type; floors are 3.5 m. Building use is read from the name.</li>
     <li>The OpenStreetMap outline covers the whole RV educational campus (about 49 acres); RVCE's own documents give 16.85 acres. Each building records its institution.</li>
     <li>Equipment counts without a public figure (fans per 10 m², ACs, geysers, pumps, server ratings) are declared and marked "declared" in each building card. Demand uses the April 2024 average; time of day changes lighting only.</li>
-    <li>RVCE has one 11 kV connection; splitting campus buildings into AUFLS feeder blocks is a demonstration assumption.</li>
+    <li>RVCE has one 11 kV connection, modelled as one feeder on AUFLS stage 1 (assumption); a stage-1 trip disconnects the whole campus except the protected Medical Centre. For frequency, the stage still delivers the scheme&rsquo;s 5 % share (nationally spread over many feeders). RVCE counts as one customer and enrols its ACs and geysers; essential equipment is never a candidate.</li>
     <li>The 500 households are simulated and placed on the nearest real footprints.</li>
     <li>The option "campus on the AUFLS stage-1 feeder" is an assumption for the demonstration.</li>
     <li>In the model view, trees are placed where the satellite image is green; streetlights are drawn every 25 m along campus roads (spacing illustrative).</li>

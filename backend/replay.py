@@ -77,8 +77,9 @@ def build_replay(scenario, inventory=None):
                 "t": round(grid.t, 2), "f": round(grid.f, 4), "r": round(grid.compute_rocof(), 3),
                 "l": round(grid.load_pu, 4), "g": round(grid.generation_pu, 4),
                 "p": prediction["predicted_min_hz"] if prediction and abs(prediction["time"] - grid.t) <= FRAME_DT else None,
-                "k": [round(b.get_total_power_w(now) / 1000 if b.energized and not grid.collapsed else
-                            (b.critical_w / 1000 if b.on_backup else 0.0), 1) for b in fleet.campus_buildings],
+                "k": [round((b.get_total_power_w(now) if b.energized and not grid.collapsed else
+                             (b.critical_w if b.on_backup else 0.0)) / 1000, 1)
+                      for b in fleet.campus_buildings],
                 "c": changes,
             })
             next_frame += FRAME_DT

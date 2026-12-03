@@ -73,6 +73,11 @@ def add_campus(fleet, BuildingAgent, SimulatedDevice, ac_share=None):
             key = spec["catalog_key"] if spec["tier"] == 2 else item["key"]
             agent.devices[key] = SimulatedDevice(key, item["running"], user_wants=True, spec=spec)
         agent.essential_building = bool(b.get("essential_building"))
+        # One HT connection: every RVCE building is the same customer, and the institution
+        # enrols its flexible equipment. Tenants and shops are separate and not enrolled.
+        private = b["use"] in ("tenant", "shop")
+        agent.customer_id = f"tenant-{b['id']}" if private else "rvce"
+        agent.enrolled = not private
         agent.is_medical = agent.essential_building
         fleet.macro_fleet.append(agent)
         added.append(agent)

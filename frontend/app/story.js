@@ -17,8 +17,9 @@ export const SCENES = [
       <p>Each building holds its own equipment: RVCE's 122 classrooms with 95 smart boards and 27 projectors, 73 computer labs
       with 2,499 desktops, the data centre, 140 Wi-Fi points and 9 lifts (NAAC report), plus lights, fans, ACs and geysers.
       Every rating has a source. One usage factor reproduces RVCE's April 2024 electricity bill (432 kW average).</p>
-      <p>Lit windows mean a building is supplied. The <strong>Medical Centre</strong> (red cross) is protected and is never
-      cut. Open <strong>Buildings</strong> to inspect any of them.</p>`,
+      <p>Lit windows mean a building is supplied. Every building has essential equipment that must always run (exit signs,
+      CCTV, smart boards, servers, lifts, pumps, research freezers) and the <strong>Medical Centre</strong> (red cross) is
+      fully protected. Open <strong>Buildings</strong> to inspect any of them.</p>`,
   },
   {
     id: "trip", step: "The event",
@@ -41,9 +42,10 @@ export const SCENES = [
       ["AUFLS stages", c.stages, c.stages ? "bad" : ""], ["Campus blocks off grid", c.campusCut, c.campusCut ? "bad" : ""],
       ["Customers interrupted", c.affected, c.affected ? "bad" : ""]],
     body: () => `
-      <p>Frequency touches 49.4 Hz and the stage-1 relays open. <strong>Every building on those feeders loses the grid</strong>,
-      whatever it was running: lecture halls, labs, a hostel kitchen. Only their essential circuits (smart boards, servers,
-      network, lifts, water pumps) carry on from the UPS and the 980 kVA generators, shown in violet.</p>
+      <p>Frequency touches 49.4 Hz and the stage-1 relays open. RVCE takes its supply from one 11 kV feeder, so
+      <strong>the whole campus loses the grid at once</strong>, whatever it was running: lecture halls, labs, hostels.
+      Only essential circuits (smart boards, servers, network, lifts, water pumps) carry on from the UPS and the 980 kVA
+      generators, shown in violet; buildings without them go dark. The Medical Centre is on a protected supply.</p>
       <p>The relays only see frequency. They cannot tell a geyser from a server room.</p>`,
   },
   {
@@ -70,8 +72,10 @@ export const SCENES = [
       <p>Within half a second Rakshak <strong>estimates the shortfall</strong> from how fast frequency is falling,
       <strong>predicts</strong> the next 20 seconds with a frequency model calibrated to Indian events, and asks for the
       <strong>smallest relief</strong> that keeps frequency above the AUFLS line.</p>
-      <p>It then picks who supplies it: fewest homes first, then appliances that defer the least energy, then those with
-      the most comfort slack. Hospitals, fridges and pumps are never touched. The panel on the right shows its reasoning.</p>`,
+      <p>It then picks who supplies it: fewest customers first (RVCE is one customer, one meter), then appliances that
+      defer the least energy, then those with the most comfort slack. Here it <strong>pauses a few ACs and geysers in
+      RVCE buildings</strong> (amber) while every building stays lit. Essential equipment (Medical Centre, smart boards,
+      servers, lifts, pumps, exit signs, CCTV, research freezers) is never touched. The panel on the right shows its reasoning.</p>`,
   },
   {
     id: "comms", step: "Real networks",

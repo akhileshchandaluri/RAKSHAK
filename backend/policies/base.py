@@ -5,6 +5,12 @@ model, inventory and seeds, so paired comparisons isolate the dispatch decision.
 """
 
 
+def customer(building):
+    """Customer identity for counting interruptions (SAIFI basis, IEEE Std 1366): one per
+    supply connection. Every RVCE building shares one HT connection, so RVCE is one customer."""
+    return getattr(building, "customer_id", building.idx)
+
+
 class DispatchPolicy:
     name = "base"
     uses_ufls = True      # Reference AUFLS stages remain active underneath the policy.
