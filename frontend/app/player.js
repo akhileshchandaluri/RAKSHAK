@@ -13,11 +13,19 @@ export class Replay {
     this.checkpoints = [];
     const state = new Uint8Array(this.n);
     this.firstAffected = new Float32Array(this.n).fill(Infinity);
+    const live = new Set(data.buildings.filter((b) => b.campus_id != null && !b.no_load).map((b) => b.i));
+    const off = (code) => code === 2 || code === 3;
+    let campusOff = 0, peak = 0;
+    this.campusOffPeak = new Uint16Array(this.frames.length);
     this.frames.forEach((frame, i) => {
       for (const [b, code] of frame.c) {
+        if (live.has(b)) campusOff += off(code) - off(state[b]);
         state[b] = code;
-        if (code === 1 || code === 2) this.firstAffected[b] = Math.min(this.firstAffected[b], frame.t);
+        // Interrupted: appliance paused (1), no supply (2) or grid lost with only backup (3).
+        if (code >= 1 && !data.buildings[b]?.no_load) this.firstAffected[b] = Math.min(this.firstAffected[b], frame.t);
       }
+      peak = Math.max(peak, campusOff);
+      this.campusOffPeak[i] = peak;
       if (i % CHECKPOINT_EVERY === 0) this.checkpoints.push(state.slice());
     });
     this.campusIndex = new Map(data.buildings.filter((b) => b.campus_id != null).map((b, k) => [b.i, k]));
@@ -42,21 +50,23 @@ export class Replay {
   countersAt(t) {
     let affected = 0, cut = 0, paused = 0;
     const state = this.stateAt(t);
-    // RVCE is one HT consumer: all campus buildings together count as one customer.
-    const campusIdx = this.campusIdx ??= new Set(this.data.buildings.filter((x) => x.campus_id != null).map((x) => x.i));
-    let campusHit = false;
+    // Customers are counted per supply connection: all RVCE buildings share one HT connection;
+    // tenants on campus (post office, bank, shop) are separate customers.
+    const customerOf = this.customerOf ??= this.data.buildings.map((x) => x.customer ?? String(x.i));
+    const hit = new Set();
     for (let b = 0; b < this.n; b++) {
-      if (this.firstAffected[b] <= t) { if (campusIdx.has(b)) campusHit = true; else affected++; }
-      if (state[b] === 2) cut++;
+      if (this.firstAffected[b] <= t) hit.add(customerOf[b]);
+      if ((state[b] === 2 || state[b] === 3) && !this.data.buildings[b]?.no_load) cut++;
       if (state[b] === 1) paused++;
     }
-    if (campusHit) affected++;
+    affected = hit.size;
     const stages = new Set(this.data.decisions.filter((d) => d.kind === "aufls" && d.t <= t).map((d) => d.stage)).size;
     let fmin = 50;
     for (let i = 0; i <= this.frameIndex(t); i++) fmin = Math.min(fmin, this.frames[i].f);
-    const campus = this.data.buildings.filter((b) => b.campus_id != null);
+    const campus = this.campusLive ??= this.data.buildings.filter((b) => b.campus_id != null && !b.no_load);
     const campusCut = campus.filter((b) => state[b.i] === 2 || state[b.i] === 3).length;
-    return { affected, cut, paused, stages, fmin, campusCut, critical: this.data.metrics.protected_sites_interrupted };
+    const campusCutPeak = this.campusOffPeak[this.frameIndex(t)];   // most campus buildings off grid so far
+    return { affected, cut, paused, stages, fmin, campusCut, campusCutPeak, critical: this.data.metrics.protected_sites_interrupted };
   }
 
   decisionsUpTo(t) { return this.data.decisions.filter((d) => d.t <= t); }

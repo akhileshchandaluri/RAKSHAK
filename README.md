@@ -11,8 +11,8 @@ All numbers come from `benchmarks/results/paper/summary.json`. The main comparis
 | Policy | Customers interrupted per event | AUFLS stages | Critical energy not served (Wh) |
 |---|---|---|---|
 | AUFLS only | 11.1 | 0.56 | 1.73 |
-| Original heuristic | 12.8 | 0 | 0 |
-| Edge relays | 11.6 | 0 | 0 |
+| Original heuristic | 12.4 | 0 | 0 |
+| Edge relays | 15.1 | 0 | 0 |
 | **NP-MRD** | **1.1** | **0** | **0** |
 | **Hybrid (pre-armed)** | **1.4** | **0** | **0** |
 

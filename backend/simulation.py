@@ -106,7 +106,7 @@ class SimulationController:
 
     @property
     def complete(self):
-        return self.grid.t >= DURATION
+        return self.grid.t >= getattr(self, "horizon", DURATION)
 
     def select(self, index):
         if 0 <= index < len(self.fleet.micro_buildings) and index != self.selected:

@@ -9,7 +9,10 @@ export const KIND_LABEL = {
 
 export function describeBuilding(replay, campus, index) {
   const meta = replay.data.buildings[index];
-  if (meta?.campus_id != null) return `Campus block ${meta.campus_id}`;
+  if (meta?.campus_id != null) {
+    const b = campus?.buildings.find((x) => x.id === meta.campus_id);
+    return b ? `${b.name || b.label || "Campus building"} (RVCE)` : "RVCE campus building";
+  }
   return `Home ${index}${meta && meta.type !== "house" ? ` (${meta.type.replace("_", " ")})` : ""}`;
 }
 
@@ -66,14 +69,18 @@ export function renderDecision(host, titleEl, d, replay, campus) {
     return;
   }
   if (d.kind === "aufls") {
-    const campusCut = d.buildings.filter((i) => replay.data.buildings[i]?.campus_id != null).length;
+    const campusCut = d.buildings.filter((i) => replay.data.buildings[i]?.campus_id != null && !replay.data.buildings[i]?.no_load).length;
     host.innerHTML = `
       <p class="ex-lede">${esc(d.summary)}</p>
       ${step(1, "Fixed setting", `<p>Stage ${d.stage} relays trip when frequency is at or below ${d.threshold_hz.toFixed(1)} Hz
         (SRPC AUFLS settings). They do not know what is connected downstream.</p>`)}
-      ${step(2, "Whole feeders open", `<p>${d.buildings.length} feeder blocks (${d.relief_kw.toFixed(0)} kW) disconnected${campusCut ? `, including ${campusCut} campus block(s)` : ""}.
-        Everyone on them loses supply, whether they were running a geyser or a computer lab.</p>`)}
-      ${step(3, "Restoration", `<p>Feeders return only after generation recovers and frequency is stable.</p>`)}`;
+      ${step(2, "Whole feeders open", d.campus_feeder
+        ? `<p>The RVCE 11 kV feeder opened: all ${campusCut} campus buildings (${(d.local_kw ?? 0).toFixed(0)} kW) lost grid supply at once.
+           Only UPS / generator-backed essential circuits stay on; the Medical Centre is on a protected supply.</p>`
+        : `<p>${d.buildings.length} feeder blocks (${(d.local_kw ?? d.relief_kw).toFixed(0)} kW) disconnected${campusCut ? `, including ${campusCut} campus building(s)` : ""}.
+           Everyone on them loses supply, whether they were running a geyser or a computer lab.</p>`)}
+      ${step(3, "Restoration", `<p>The operator recloses shed feeders only after reserves arrive and frequency has been stable at or
+        above 49.90 Hz for 10 s, in small steps, last stage first. Air conditioners then restart over 3–5 minutes.</p>`)}`;
     return;
   }
   host.innerHTML = `<p class="ex-lede">${esc(d.summary || "")}</p>`;

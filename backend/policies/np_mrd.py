@@ -67,6 +67,8 @@ class NadirPredictivePolicy(DispatchPolicy):
         self.event_households = set()
         self.last_prediction = None
         self.seen_ufls_w = 0.0
+        self.normal_band_hz = cfg.threshold_recover      # 49.90 Hz, lower edge of the IEGC band
+        self.went_low = self.back_in_band = False
 
     def _pending(self, now):
         self.in_flight = [(t, p) for t, p in self.in_flight if t > now]
@@ -82,6 +84,12 @@ class NadirPredictivePolicy(DispatchPolicy):
             if frequency < self.f_start - self.detect_hz or rocof < -0.05:
                 self.event_t = now
                 observer.p_net_history = []
+                self.went_low = self.back_in_band = False
+        if self.event_t is not None:
+            # Two phases: holding frequency just above AUFLS until reserves act, then recovery.
+            # Once frequency has come back into the normal band, restoration must keep it there.
+            self.went_low = self.went_low or frequency < self.normal_band_hz
+            self.back_in_band = self.back_in_band or (self.went_low and frequency >= self.normal_band_hz)
         ufls_w = sum(fleet.ufls_relief_w)
         if ufls_w > self.seen_ufls_w + 1e-9:
             # AUFLS operated since the last tick: subtract its known relief.
@@ -281,7 +289,18 @@ class NadirPredictivePolicy(DispatchPolicy):
         pickups = np.cumsum([d.base_w * d.inrush_ratio for _, d in ready]) / fleet.baseline_macro_w
         minima = self.observer.predict_minimum(pickups, delay_s=self.actuation_delay_s, deficit=deficit)
         floor = self.threshold_hz + self.margin_hz + self.restore_hysteresis_hz
+        band_phase = self.back_in_band
+        if band_phase:
+            # Recovery phase: reconnect only while frequency is in the normal band (CERC IEGC
+            # 49.90-50.05 Hz), and only as much as keeps the predicted dip within 0.10 Hz of it,
+            # so restored appliances do not drag frequency back down while reserves ramp up.
+            if frequency < self.normal_band_hz:
+                fleet.recovery["blocked"] = len(ready)
+                return 0.0
+            protection_floor, floor = floor, max(floor, self.normal_band_hz - 0.10)
         count = int(np.argmin(minima >= floor)) if not np.all(minima >= floor) else len(ready)
+        if band_phase and count == 0 and minima[0] >= protection_floor:
+            count = 1     # always allow one appliance per step, so large single loads are not stranded
         if count == 0:
             fleet.recovery["blocked"] = len(ready)
             return 0.0

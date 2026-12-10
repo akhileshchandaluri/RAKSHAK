@@ -45,6 +45,7 @@
     </div>
     <div class="attribution" id="attribution"></div>
     <div class="power-sum" id="power-sum" aria-live="polite"></div>
+    <div class="grid-alert" id="grid-alert" role="status" hidden></div>
     <div class="loading" id="loading" hidden><span class="spinner"></span><span id="loading-text">Simulating…</span></div>
 
     <!-- Story -->
@@ -138,7 +139,7 @@
     <div class="tl-track" id="tl-track">
       <svg class="tl-spark" id="tl-spark" preserveAspectRatio="none"></svg>
       <div class="tl-markers" id="tl-markers"></div>
-      <input type="range" id="tl-scrub" min="0" max="270" step="0.5" value="0" aria-label="Simulated time">
+      <input type="range" id="tl-scrub" min="0" max="360" step="0.5" value="0" aria-label="Simulated time">
     </div>
     <span class="tl-time" id="tl-time">0.0 s</span>
     <select id="tl-speed" aria-label="Playback speed"><option value="1">1×</option><option value="2">2×</option><option value="4" selected>4×</option><option value="10">10×</option></select>
