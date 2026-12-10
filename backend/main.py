@@ -169,7 +169,10 @@ def imagery(z: int, y: int, x: int):
     if abs(x + 0.5 - cx) > reach or abs(y + 0.5 - cy) > reach:
         raise HTTPException(403, "outside the campus area")
     key = os.getenv("RAKSHAK_ARCGIS_KEY", "proxy-injected")
-    url = f"https://ibasemaps-api.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}?token={key}"
+    # With a real key (a laptop) it also goes in the URL; a placeholder there would override the
+    # header that the cloud session's network proxy fills in.
+    query = f"?token={key}" if key != "proxy-injected" else ""
+    url = f"https://ibasemaps-api.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}{query}"
     req = _urlreq.Request(url, headers={"X-Esri-Authorization": f"Bearer {key}", "User-Agent": "rakshak-twin"})
     try:
         with _urlreq.urlopen(req, timeout=20) as res:

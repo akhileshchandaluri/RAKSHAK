@@ -12,12 +12,12 @@ import { solarPosition, dayOfYear } from "./solar.js";
 
 const FLOOR = 3.5;          // m per storey (declared in tools/build_campus.py)
 const BAY = 3.2;            // m per window bay (illustrative facade rhythm)
-const STATE_TINT = {
-  0: new THREE.Color(1, 1, 1),
-  1: new THREE.Color(1.0, 0.68, 0.22),     // appliance paused
-  2: new THREE.Color(0.16, 0.17, 0.2),     // no supply: dark
-  3: new THREE.Color(0.3, 0.27, 0.42),     // grid cut, only essential circuits on UPS / generator
-};
+// Power state colours, the same in every view and in the legend:
+// green = supplied, amber = flexible appliances paused, red = grid supply cut (state 3 also
+// keeps its essential circuits on UPS / generator, drawn as violet window glow).
+const WALL_TINT = { 0: new THREE.Color(0x8fe0a8), 1: new THREE.Color(0xfcd34d), 2: new THREE.Color(0xd65a5a), 3: new THREE.Color(0xd65a5a) };
+const ROOF_TINT = { 0: new THREE.Color(0x22c55e), 1: new THREE.Color(0xf59e0b), 2: new THREE.Color(0xef4444), 3: new THREE.Color(0xef4444) };
+const OVERLAY = { 0: 0x22c55e, 1: 0xffa21f, 2: 0xff3b30, 3: 0xff3b30 };
 
 // ---------------------------------------------------------------- textures
 function facadeTextures() {
@@ -75,13 +75,23 @@ function noiseTexture(base, spread, repeat, size = 256) {
   return t;
 }
 
-// Multiply window emission by the vertex colour so cut buildings go dark at night.
-function emissiveFollowsVertexColor(material) {
+// State colour glow so the green / amber / red stays readable at night. With vertex colours
+// (merged homes) the colour comes from each building's vertices and window light is switched
+// off for red (cut) buildings; otherwise it comes from a per-material uniform (campus buildings).
+function stateGlow(material, { vertex = false, windows = false } = {}) {
+  material.userData.glow = { value: 0 };
+  material.userData.glowColor = { value: new THREE.Color(1, 1, 1) };
   material.onBeforeCompile = (shader) => {
-    shader.fragmentShader = shader.fragmentShader.replace(
-      "#include <emissivemap_fragment>",
-      "#include <emissivemap_fragment>\n#ifdef USE_COLOR\n totalEmissiveRadiance *= smoothstep(0.3, 0.9, vColor.g);\n#endif");
+    shader.uniforms.uGlow = material.userData.glow;
+    shader.uniforms.uGlowColor = material.userData.glowColor;
+    const body = vertex
+      ? `#ifdef USE_COLOR\n${windows ? " totalEmissiveRadiance *= smoothstep(0.3, 0.9, vColor.g);\n" : ""} totalEmissiveRadiance += vColor * uGlow;\n#endif`
+      : " totalEmissiveRadiance += uGlowColor * uGlow;";
+    shader.fragmentShader = "uniform float uGlow;\nuniform vec3 uGlowColor;\n" + shader.fragmentShader.replace(
+      "#include <emissivemap_fragment>", `#include <emissivemap_fragment>\n${body}`);
   };
+  material.customProgramCacheKey = () => `stateGlow-${vertex}-${windows}`;
+  return material;
 }
 
 // ---------------------------------------------------------------- geometry
@@ -176,6 +186,8 @@ export class World {
     this.controls.target.set(60, 0, -40);
     this.camera.position.set(-420, 430, 520);
     this.tex = facadeTextures();
+    // Full anisotropic filtering keeps the window grid on oblique walls from shimmering as the camera moves.
+    for (const t of Object.values(this.tex)) t.anisotropy = Math.max(4, this.renderer.capabilities.getMaxAnisotropy());
     this.night = 0;
     this.split = null;
     this.labels = [];
@@ -238,6 +250,7 @@ export class World {
     this.groundMat = new THREE.MeshStandardMaterial({ map: noiseTexture([142, 140, 134], 20, 60), roughness: 1 });
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(6000, 6000), this.groundMat);
     ground.rotation.x = -Math.PI / 2;
+    ground.position.y = -0.4;            // below the drawn lawn and the imagery so they never z-fight
     ground.receiveShadow = true;
     L.add(ground);
     // Campus outline from OpenStreetMap (way 55685638)
@@ -280,12 +293,16 @@ export class World {
     const contextWalls = [], contextRoofs = [];
     const householdWalls = [], householdRoofs = [];
     const households = new Map(campus.households.map((h) => [h.footprint_id, h.fleet_index]));
-    this.roofMatCampus = new THREE.MeshStandardMaterial({ color: 0x9db7dc, roughness: 0.85 });
-    this.campusFacade = facadeFor(0xf3efe7);
+    this.roofMatCampus = new THREE.MeshStandardMaterial({ color: ROOF_TINT[0], roughness: 0.85 });
+    this.campusFacade = facadeFor(WALL_TINT[0]);
     for (const b of campus.buildings) {
       const geo = extrude(b.polygon, b.height_m);
       if (b.campus) {
-        const mesh = new THREE.Mesh(geo, [this.roofMatCampus.clone(), this.campusFacade.clone()]);
+        const roofMat = this.roofMatCampus.clone();
+        roofMat.emissive.copy(ROOF_TINT[0]);
+        const facadeMat = stateGlow(this.campusFacade.clone());
+        facadeMat.userData.glowColor.value.copy(WALL_TINT[0]);
+        const mesh = new THREE.Mesh(geo, [roofMat, facadeMat]);
         mesh.castShadow = mesh.receiveShadow = true;
         mesh.userData = { building: b, kind: "campus" };
         scene.add(mesh);
@@ -301,9 +318,11 @@ export class World {
         contextWalls.push(walls); contextRoofs.push(roof);
       }
     }
-    // Context buildings: static
-    const ctxFacade = facadeFor(0xe6e1d8);
-    const ctxRoof = new THREE.MeshStandardMaterial({ color: 0xb9b5ad, roughness: 0.95 });
+    // Context buildings are outside the simulation: plain grey massing with no window lights,
+    // so they are never mistaken for supplied (green) or cut (red) buildings.
+    const ctxFacade = new THREE.MeshStandardMaterial({ color: 0x9a9ea4, roughness: 0.95, emissive: 0x585c62, emissiveIntensity: 0 });
+    const ctxRoof = new THREE.MeshStandardMaterial({ color: 0x8a8e94, roughness: 0.95, emissive: 0x585c62, emissiveIntensity: 0 });
+    this.ctxRoof = ctxRoof;
     for (const [geos, mat] of [[contextWalls, ctxFacade], [contextRoofs, ctxRoof]]) {
       const m = new THREE.Mesh(mergeGeometries(geos), mat);
       m.castShadow = m.receiveShadow = true;
@@ -316,7 +335,9 @@ export class World {
       const ranges = [];
       for (const it of items) { ranges.push({ i: it.i, b: it.b, start: offset, count: it.geo.attributes.position.count }); offset += it.geo.attributes.position.count; }
       const geo = mergeGeometries(items.map((it) => it.geo));
-      const colors = new Float32Array(offset * 3).fill(1);
+      const colors = new Float32Array(offset * 3);
+      const c0 = material === this.hhFacade ? WALL_TINT[0] : ROOF_TINT[0];
+      for (let v = 0; v < offset; v++) colors.set([c0.r, c0.g, c0.b], v * 3);
       geo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
       material.vertexColors = true;
       const mesh = new THREE.Mesh(geo, material);
@@ -325,12 +346,21 @@ export class World {
       this.modelLayer.add(mesh);
       return { mesh, ranges };
     };
-    this.hhFacade = facadeFor(0xeee8dc);
-    emissiveFollowsVertexColor(this.hhFacade);
+    this.hhFacade = stateGlow(facadeFor(0xffffff), { vertex: true, windows: true });
+    this.hhRoofMat = stateGlow(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 }), { vertex: true });
     this.hhWalls = buildMerged(householdWalls, this.hhFacade);
-    this.hhRoofs = buildMerged(householdRoofs, new THREE.MeshStandardMaterial({ color: 0xc8b9a6, roughness: 0.9 }));
+    this.hhRoofs = buildMerged(householdRoofs, this.hhRoofMat);
     this.hhIndex = new Map();
     this.hhWalls.ranges.forEach((r, k) => this.hhIndex.set(r.i, { walls: r, roof: this.hhRoofs.ranges[k] }));
+    // Photorealistic view: the same homes as translucent coloured volumes over the photogrammetry.
+    const hhOverlayMat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.45,
+      depthWrite: false, depthTest: false });
+    this.hhOverlay = new THREE.Group();
+    this.hhOverlay.add(new THREE.Mesh(this.hhWalls.mesh.geometry, hhOverlayMat), new THREE.Mesh(this.hhRoofs.mesh.geometry, hhOverlayMat));
+    this.hhOverlay.renderOrder = 9;
+    this.hhOverlay.children.forEach((m) => { m.renderOrder = 9; });
+    this.hhOverlay.visible = false;
+    this.scene.add(this.hhOverlay);
 
     this.buildTrees();
     this.buildStreetlights();
@@ -436,8 +466,11 @@ export class World {
       g.fillStyle = r; g.fillRect(0, 0, 64, 64);
       return new THREE.CanvasTexture(c);
     })();
-    this.glowMat = new THREE.MeshBasicMaterial({ map: glowTex, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
-    const disc = new THREE.PlaneGeometry(18, 18); disc.rotateX(-Math.PI / 2); disc.translate(0, 0.2, 0);
+    // Light pools sit clearly above the imagery ground (0.2 m) and are pulled forward in depth,
+    // otherwise the two surfaces fight for the same depth and the pools flicker.
+    this.glowMat = new THREE.MeshBasicMaterial({ map: glowTex, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending,
+      polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+    const disc = new THREE.PlaneGeometry(18, 18); disc.rotateX(-Math.PI / 2); disc.translate(0, 0.7, 0);
     const pools = new THREE.InstancedMesh(disc, this.glowMat, n);
     const m = new THREE.Matrix4();
     lights.forEach(([x, y], i) => { m.makeTranslation(x, 0, -y); poles.setMatrixAt(i, m); heads.setMatrixAt(i, m); pools.setMatrixAt(i, m); });
@@ -565,11 +598,12 @@ export class World {
     this.sky.visible = true;
     for (const mesh of this.campusMeshes.values()) this.styleCampus(mesh);
     this.hhMarkers.visible = !!photo;
+    this.hhOverlay.visible = !!photo;
   }
 
-  // In the photorealistic view campus buildings become translucent state overlays:
-  // green = supplied, amber = flexible appliances paused, red = no supply,
-  // purple = grid cut with essential circuits on UPS / generator.
+  // In the photorealistic view campus buildings become translucent state overlays in the same
+  // colours as the model view: green = supplied, amber = flexible appliances paused,
+  // red = grid supply cut (with or without essential circuits on UPS / generator).
   styleCampus(mesh) {
     const photo = this.view === "photoreal" && this.tiles;
     const s = mesh.userData.state ?? 0;
@@ -581,8 +615,8 @@ export class World {
     if (!photo) { mesh.material = mesh.userData.solid; mesh.renderOrder = 0; mesh.castShadow = true; return; }
     const o = mesh.userData.overlay;
     const sel = this.selected === mesh.userData.building.id;
-    o.color.set(sel ? 0x5b9cf5 : s === 1 ? 0xffa21f : s === 2 ? 0xff3b30 : s === 3 ? 0xa78bfa : 0x22c55e);
-    o.opacity = sel ? 0.5 : mesh.userData.noLoad ? 0.0 : s === 1 || s === 2 ? 0.6 : s === 3 ? 0.55 : this.powerTint ? 0.22 : 0.0;
+    o.color.set(sel ? 0x5b9cf5 : OVERLAY[s] ?? OVERLAY[0]);
+    o.opacity = sel ? 0.5 : mesh.userData.noLoad ? 0.0 : s === 0 ? (this.powerTint ? 0.32 : 0.0) : 0.6;
     mesh.material = o;
     mesh.renderOrder = 10;
     mesh.castShadow = false;
@@ -635,18 +669,28 @@ export class World {
     return sp;
   }
 
+  /** Glow of the state colour on walls and roofs: a little by day, more at night so green,
+   *  amber and red stay readable in the dark. */
+  stateGlowLevel() { return { wall: 0.05 + 0.3 * this.night, roof: 0.12 + 0.5 * this.night }; }
+
   applyNight() {
     const lit = 1.6 * this.night;
+    const g = this.stateGlowLevel();
     this.hhFacade.emissiveIntensity = lit;
-    this.ctxFacade.emissiveIntensity = lit * 0.6;
-    // Supplied buildings show lit windows even by day (so power is visible); a cut building
-    // is dark; on backup only a few essential circuits glow, in violet.
+    this.hhFacade.userData.glow.value = g.wall;
+    this.hhRoofMat.userData.glow.value = g.roof;
+    this.ctxFacade.emissiveIntensity = this.ctxRoof.emissiveIntensity = 0.25 * this.night;   // neutral, no window lights
+    // Supplied buildings show lit windows even by day (so power is visible); a cut building's
+    // windows are dark; on backup only the essential circuits glow, in violet.
     const glow = Math.max(0.55, lit);
     for (const mesh of this.campusMeshes.values()) {
       const s = mesh.userData.state ?? 0;
-      const facade = (mesh.userData.solid || mesh.material)[1];
+      const [roof, facade] = mesh.userData.solid || mesh.material;
       facade.emissive.set(s === 3 ? 0x9b7bff : 0xffc477);
-      facade.emissiveIntensity = mesh.userData.noLoad || s === 2 ? 0 : s === 3 ? 0.35 : glow * (s === 1 ? 0.6 : 1);
+      facade.emissiveIntensity = mesh.userData.noLoad || s === 2 ? 0 : s === 3 ? 0.9 : glow * (s === 1 ? 0.6 : 1);
+      // Construction sites and canopies (no load) are neutral grey, like buildings outside the model.
+      facade.userData.glow.value = mesh.userData.noLoad ? 0.25 * this.night : g.wall;
+      roof.emissiveIntensity = mesh.userData.noLoad ? 0.25 * this.night : g.roof;
     }
   }
 
@@ -661,8 +705,8 @@ export class World {
     const colorWalls = this.hhWalls.mesh.geometry.attributes.color;
     const colorRoofs = this.hhRoofs.mesh.geometry.attributes.color;
     for (const [i, entry] of this.hhIndex) {
-      const tint = STATE_TINT[state[i]] || STATE_TINT[0];
-      for (const [r, attr] of [[entry.walls, colorWalls], [entry.roof, colorRoofs]]) {
+      const wall = WALL_TINT[state[i]] || WALL_TINT[0], roof = ROOF_TINT[state[i]] || ROOF_TINT[0];
+      for (const [r, attr, tint] of [[entry.walls, colorWalls, wall], [entry.roof, colorRoofs, roof]]) {
         for (let v = r.start; v < r.start + r.count; v++) attr.setXYZ(v, tint.r, tint.g, tint.b);
       }
     }
@@ -685,14 +729,17 @@ export class World {
       const s = mesh.userData.noLoad ? 0 : state[i];   // construction sites and canopies have no load
       mesh.userData.state = s;
       const [roof, facade] = mesh.userData.solid || mesh.material;   // overlay replaces it in photoreal
-      const tint = STATE_TINT[s] || STATE_TINT[0];
       if (mesh.userData.noLoad) {
-        facade.color.set(0xb9b4ab); roof.color.set(this.selected === id ? 0x8fb4ff : 0x8c8f94);
+        facade.color.set(0x9a9ea4); roof.color.set(this.selected === id ? 0x8fb4ff : 0x8a8e94);
+        roof.emissive.set(0x585c62);
+        facade.userData.glowColor.value.set(0x585c62);
         this.styleCampus(mesh);
         continue;
       }
-      facade.color.setRGB(0.953 * tint.r, 0.937 * tint.g, 0.906 * tint.b);
-      roof.color.set(s === 1 ? 0xf2a93b : s === 2 ? 0x24272d : s === 3 ? 0x4b3f73 : this.selected === id ? 0x8fb4ff : 0x9db7dc);
+      facade.color.copy(WALL_TINT[s] || WALL_TINT[0]);
+      facade.userData.glow && facade.userData.glowColor.value.copy(WALL_TINT[s] || WALL_TINT[0]);
+      roof.color.copy(this.selected === id ? new THREE.Color(0x8fb4ff) : ROOF_TINT[s] || ROOF_TINT[0]);
+      roof.emissive.copy(roof.color);
       this.styleCampus(mesh);
     }
     this.applyNight();
@@ -702,7 +749,10 @@ export class World {
     this.selected = id;
     for (const mesh of this.campusMeshes.values()) this.styleCampus(mesh);
     for (const [bid, mesh] of this.campusMeshes) {
-      if ((mesh.userData.state ?? 0) === 0) (mesh.userData.solid || mesh.material)[0].color.set(bid === id ? 0x8fb4ff : mesh.userData.noLoad ? 0x8c8f94 : 0x9db7dc);
+      const roof = (mesh.userData.solid || mesh.material)[0];
+      if (mesh.userData.noLoad) { roof.color.set(bid === id ? 0x8fb4ff : 0x8c8f94); continue; }
+      roof.color.copy(bid === id ? new THREE.Color(0x8fb4ff) : ROOF_TINT[mesh.userData.state ?? 0] || ROOF_TINT[0]);
+      roof.emissive.copy(roof.color);
     }
   }
 

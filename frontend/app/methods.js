@@ -31,7 +31,7 @@ export function renderMethods(root) {
   </tbody></table>
   <p>With <em>no protection</em>, no relay or controller disconnects anything: every building stays supplied even while
   frequency is below 49.4 Hz. That is the danger, not a mistake: only if frequency reaches 47.5 Hz do generators trip and
-  everything goes dark (try a 15 % loss in Explore).</p>
+  every building loses power (try a 15 % loss in Explore).</p>
 
   <h2>After the event: reserves and restoration</h2>
   <ul>
@@ -41,8 +41,9 @@ export function renderMethods(root) {
     <li>Feeders opened by AUFLS are reclosed by the operator only after reserves arrive and frequency has been at or above
     49.90 Hz for 10 s, in steps of at most 1 % of load every 2 s, last stage first, pausing whenever frequency drops
     below 49.90 Hz.</li>
-    <li>RVCE's feeder is one 11 kV breaker; for frequency, the region's stage-1 relief (5 %) is restored step by step and
-    the RVCE breaker closes when that has reached the load RVCE draws on reclosing.</li>
+    <li>RVCE's feeder is one 11 kV breaker. For frequency, the region's stage-1 relief (5 %) is restored step by step and
+    the RVCE breaker closes last, once that share is back. Its air conditioners then restart after their compressor lockout
+    without moving frequency: at grid scale one campus is negligible.</li>
     <li>Rakshak returns paused appliances in two phases. While reserves are still on their way it keeps frequency just above
     the AUFLS line with the least relief (returning any excess). Once frequency is back in the normal band (49.90 Hz or
     above), it reconnects appliances only while frequency stays in the band and the predicted dip, restart surge included,

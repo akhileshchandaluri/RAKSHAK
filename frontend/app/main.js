@@ -122,7 +122,7 @@ function placeLabels() {
     if ((s === 0 || noLoad(b)) && !sel && !b.essential_building) continue;
     const kw = frame.k[r.data.campus_ids.indexOf(b.id)] ?? 0;
     const nm = esc(b.name || b.label || "Block " + b.id);
-    const text = s === 2 ? `<b>No supply</b> · ${nm}` : s === 3 ? `<b>Grid cut · essentials on DG</b> · ${nm}`
+    const text = s === 2 ? `<b>Power cut · no supply</b> · ${nm}` : s === 3 ? `<b>Power cut · essentials on UPS/DG</b> · ${nm}`
       : s === 1 ? `<b>Appliances paused</b> · ${nm}` : b.essential_building ? `<span class="cross">✚</span> <b>Protected</b> · ${nm} · ${kw.toFixed(1)} kW` : `${nm} · ${kw.toFixed(0)} kW`;
     items.push({ b, cls: s === 2 ? "open" : s === 3 ? "protected" : s === 1 ? "curtailed" : b.essential_building ? "essential" : "", sel, text });
   }
@@ -159,8 +159,8 @@ function overlayRects() {
 /** Centre the campus power bar and the grid alert in the free space between the left panel and
  *  the right-hand card or explainer, so neither slides under them. */
 function layoutOverlays() {
-  const sum = $("power-sum"), alert = $("grid-alert");
-  if (innerWidth <= 900) { for (const el of [sum, alert]) { el.style.left = el.style.maxWidth = ""; } return; }
+  const sum = $("power-sum"), alert = $("grid-alert"), tools = $("view-tools");
+  if (innerWidth <= 900) { for (const el of [sum, alert, tools]) { el.style.left = el.style.maxWidth = ""; } return; }
   const stage = $("stage").getBoundingClientRect();
   let left = 16, right = stage.width - 16;
   for (const id of ["panel-story", "panel-compare", "panel-explore"]) {
@@ -175,6 +175,11 @@ function layoutOverlays() {
     el.style.left = `${(left + right) / 2}px`;
     el.style.maxWidth = `${Math.max(240, right - left)}px`;
   }
+  // The scene controls and legend start right of the left panel, never under it.
+  // It wraps before reaching the map credits at the bottom right.
+  const credits = $("attribution").getBoundingClientRect().width;
+  tools.style.left = `${left}px`;
+  tools.style.maxWidth = `${Math.max(240, stage.width - left - credits - 28)}px`;
 }
 
 // ---------------------------------------------------------------- building card
@@ -217,18 +222,34 @@ const fmtKw = (kw) => (kw > 0 && kw < 1 ? `${Math.round(kw * 1000)} W` : `${kw.t
 function renderGridAlert(r, frame, split) {
   const el = $("grid-alert");
   const mode = r.data.scenario.mode;
-  let msg = "";
+  let msg = "", info = false;
   if (frame.x) {
     msg = `<b>Blackout.</b> Frequency fell to 47.5 Hz, the lowest frequency generators must ride through (CEA connectivity
       standards), so generators disconnected and the grid collapsed. Only UPS / generator-backed essential circuits stay on.`;
   } else if (mode === "none" && frame.f < 49.4) {
     msg = `<b>No protection is acting.</b> Nothing disconnects any load, so every building stays supplied, but frequency is
       ${frame.f.toFixed(2)} Hz: below the 49.4 Hz AUFLS setting and outside the normal 49.90–50.05 Hz band. Generators ride
-      through down to 47.5 Hz; a larger loss collapses the grid and everything goes dark.`;
+      through down to 47.5 Hz; a larger loss collapses the grid and every building loses power (red).`;
   } else if (frame.f > 50.05 && !split) {
     msg = `<b>Frequency above the normal band (50.05 Hz).</b> More load is switched off than the shortfall requires.`;
+  } else if (!split && mode !== "none") {
+    // Feeders opened by AUFLS: say why the red buildings stay red, and when they come back.
+    const st = r.stateAt(player.t);
+    const cut = r.data.buildings.some((b) => !b.no_load && (st[b.i] === 2 || st[b.i] === 3));
+    const tRec = r.data.scenario.t_recover ?? 60;
+    if (cut && player.t < tRec) {
+      info = true;
+      msg = `<b>AUFLS opened feeders.</b> Everyone on them is cut (red) and stays cut until reserves arrive (${tRec.toFixed(0)} s);
+        only essential circuits run on UPS / generators.`;
+    } else if (cut) {
+      info = true;
+      const rvce = r.data.scenario.campus && r.data.scenario.campus_aufls_stage1 ? "; RVCE's feeder closes last" : "";
+      msg = `<b>Restoring.</b> Reserves have arrived. The operator recloses shed feeders in small steps, each dipping frequency
+        briefly until reserves pick it up${rvce}. Buildings turn green as their feeder recloses.`;
+    }
   }
   el.hidden = !msg || split;
+  el.classList.toggle("info", info);
   el.innerHTML = msg;
 }
 
@@ -247,8 +268,8 @@ function renderPowerSummary() {
   el.innerHTML = `<b>Campus power</b>
     <span><i class="dot"></i>${counts[0]} supplied</span>
     ${counts[1] ? `<span><i class="dot curtailed"></i>${counts[1]} paused</span>` : ""}
-    <span><i class="dot protected"></i>${counts[3]} on UPS/DG</span>
-    <span><i class="dot open"></i>${counts[2]} dark</span>
+    <span><i class="dot protected"></i>${counts[3]} cut · essentials on UPS/DG</span>
+    <span><i class="dot open"></i>${counts[2]} cut · no supply</span>
     <span class="muted">${kw.toFixed(0)} of ${normal.toFixed(0)} kW</span>`;
 }
 
@@ -523,6 +544,7 @@ async function route() {
   $("page-methods").hidden = S.mode !== "methods";
   for (const p of ["story", "compare", "explore"]) $("panel-" + p).hidden = S.mode !== p;
   $("explainer").hidden = true;
+  layoutOverlays();
   player.pause();
   if (S.mode === "results") renderResults($("page-results"), S.summary, S.calibration);
   if (S.mode === "methods") renderMethods($("page-methods"));
@@ -532,6 +554,7 @@ async function route() {
   if (S.mode === "explore") { setSplit(null); load([await replay("hybrid")]); }
 }
 window.addEventListener("hashchange", route);
+window.addEventListener("resize", () => layoutOverlays());
 
 // ---------------------------------------------------------------- theme
 function applyTheme(mode) {
@@ -561,8 +584,11 @@ const ATTR = {
   esri: 'Imagery: Esri, Maxar, Earthstar Geographics',
 };
 function setAttribution(extra = []) {
-  const parts = S.world?.view === "photoreal" ? extra : [ATTR.esri, ATTR.osm, ATTR.msb];
+  // Credit Esri only when its imagery is actually shown; otherwise say why the ground is drawn.
+  const ground = S.imageryOk === false ? "Drawn ground (satellite imagery unavailable: check RAKSHAK_ARCGIS_KEY)" : ATTR.esri;
+  const parts = S.world?.view === "photoreal" ? extra : [ground, ATTR.osm, ATTR.msb];
   $("attribution").innerHTML = parts.join(" · ");
+  layoutOverlays();
 }
 async function initMapData() {
   let tilesAttr = [];
@@ -590,7 +616,8 @@ async function initMapData() {
   let saved = null;
   try { saved = localStorage.getItem("rakshak.scene"); } catch (_) { /* default */ }
   choose(saved || (S.world.tiles ? "photoreal" : "model"));
-  await imagery;
+  S.imageryOk = !!(await imagery);
+  setAttribution(tilesAttr);
 }
 
 // ---------------------------------------------------------------- boot

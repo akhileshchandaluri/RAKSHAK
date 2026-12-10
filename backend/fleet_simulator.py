@@ -449,10 +449,12 @@ class FleetSimulator:
             group = [b for b in self.stage_blocks[stage] if not b.energized and b.feeder_idx != self.faulted_feeder]
             campus_feeder = getattr(self, "campus_aufls_stage1", False) and stage == 0
             if campus_feeder:
-                # The region's other stage-1 feeders come back step by step (this area's 5 %
-                # share); the RVCE breaker closes once that has reached the load RVCE will draw
-                # immediately on reclosing, so the reclosure itself causes no frequency step.
-                target = sum(self._immediate_load_w(b, now) for b in group)
+                # The region's other stage-1 feeders come back step by step until this area's
+                # whole 5 % share is restored; the RVCE breaker closes last. Its load at the trip
+                # is held, so neither the reclosure nor its air conditioners restarting after
+                # their compressor lockout moves frequency: at grid scale one campus's restart is
+                # negligible, and counting it at the twin's scale would mimic a new disturbance.
+                target = sum(self.shed_w.get(b.idx, 0.0) for b in group)
                 if self.feeder_excess_w < target - 1e-6:
                     self.feeder_excess_w = min(target, self.feeder_excess_w + step_w)
                     self.power_dirty = True
@@ -543,7 +545,8 @@ class FleetSimulator:
                         d.reason = "Requested load started after supply and lockout checks"
         policy.on_step(self, current_t, grid_freq)
         if self.campus_hold_w is not None:
-            local_w = sum(b.get_total_power_w(current_t) for b in self.campus_buildings if b.energized)
+            # Steady running load (a compressor's start-up inrush must not end the hold early).
+            local_w = sum(d.base_w for b in self.campus_buildings if b.energized for d in b.devices.values() if d.is_on)
             self.feeder_excess_w = max(0.0, self.campus_hold_w - local_w)
             if self.feeder_excess_w == 0.0:
                 self.campus_hold_w = None

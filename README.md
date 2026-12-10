@@ -64,7 +64,9 @@ export RAKSHAK_CESIUM_TOKEN=...   # free Cesium ion Community token
 export RAKSHAK_ARCGIS_KEY=...     # free ArcGIS Location Platform key (basemaps)
 ```
 
-Without them, or offline, the twin falls back to the drawn model.
+Without them, or offline, the twin falls back to the drawn model. The credits line at the bottom right says which is in use: "Drawn ground (satellite imagery unavailable…)" means the ArcGIS key is missing or has expired (ArcGIS keys carry an expiry date; renew it in the ArcGIS Location Platform dashboard), and a greyed-out **Photoreal** button means the Cesium token is missing or the tiles could not be reached.
+
+Colours in the 3D view: **green** supplied, **amber** flexible appliances paused by Rakshak, **red** grid supply cut (violet windows: essential circuits on UPS/generator), **grey** no load or outside the simulation.
 
 The original street view is at `/street.html`. The appliance request and review pages are at `/appliances.html` and `/reviewer.html`; the server prints the reviewer credential on start.
 

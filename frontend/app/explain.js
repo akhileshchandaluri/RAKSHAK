@@ -80,7 +80,7 @@ export function renderDecision(host, titleEl, d, replay, campus) {
         : `<p>${d.buildings.length} feeder blocks (${(d.local_kw ?? d.relief_kw).toFixed(0)} kW) disconnected${campusCut ? `, including ${campusCut} campus building(s)` : ""}.
            Everyone on them loses supply, whether they were running a geyser or a computer lab.</p>`)}
       ${step(3, "Restoration", `<p>The operator recloses shed feeders only after reserves arrive and frequency has been stable at or
-        above 49.90 Hz for 10 s, in small steps, last stage first. Air conditioners then restart over 3–5 minutes.</p>`)}`;
+        above 49.90 Hz for 10 s, in small steps, last stage first; RVCE's feeder closes last. Air conditioners then restart over 3–5 minutes.</p>`)}`;
     return;
   }
   host.innerHTML = `<p class="ex-lede">${esc(d.summary || "")}</p>`;
