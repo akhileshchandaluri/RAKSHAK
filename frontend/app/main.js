@@ -244,8 +244,15 @@ function renderGridAlert(r, frame, split) {
     } else if (cut) {
       info = true;
       const rvce = r.data.scenario.campus && r.data.scenario.campus_aufls_stage1 ? "; RVCE's feeder closes last" : "";
+      // A large loss sheds several stages; restoring them 1 % at a time can outlast the run.
+      if (r.unfinished === undefined) {
+        const end = r.stateAt(r.duration);
+        r.unfinished = r.data.buildings.some((b) => !b.no_load && (end[b.i] === 2 || end[b.i] === 3));
+      }
+      const unfinished = r.unfinished;
       msg = `<b>Restoring.</b> Reserves have arrived. The operator recloses shed feeders in small steps, each dipping frequency
-        briefly until reserves pick it up${rvce}. Buildings turn green as their feeder recloses.`;
+        briefly until reserves pick it up${rvce}. Buildings turn green as their feeder recloses.` +
+        (unfinished ? ` With a loss this large, restoration continues past the end of this ${Math.round(r.duration / 60)}-minute run.` : "");
     }
   }
   el.hidden = !msg || split;
