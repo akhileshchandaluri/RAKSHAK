@@ -299,6 +299,10 @@ class FleetSimulator:
         self.faulted_feeder = None
         self.ufls_stage_timers = [0.0] * 4
         self.ufls_trips = 0
+        self.shed_w = {}                 # building idx -> load at the moment its feeder opened
+        self.campus_hold_w = None
+        self.restore_permitted = False
+        self.next_restore_step = 0.0
         self.restore_stable_s = 0.0
         self.next_dispatch = 0.0
         self.first_shed_at = None
@@ -361,40 +365,125 @@ class FleetSimulator:
                     # The RVCE feeder is larger than this area's stage-1 share: the excess is
                     # load the rest of the grid would not have shed, so it stays in the balance.
                     quota_w = self.cfg.ufls_relief[0] * self.baseline_macro_w
+                    self.campus_hold_w = None
                     self.feeder_excess_w = max(0.0, block_w - quota_w)
                     block_w -= self.feeder_excess_w
                 self.ufls_relief_w[stage] += block_w
                 self.ufls_trips += len(group)
                 for building in group:
+                    self.shed_w[building.idx] = building.get_total_power_w(now)
                     building.energized = False
                     for device in building.devices.values():
                         if device.is_on and not (device.tier == 0 and building.backup_wh > 0):
                             device.t_off = now
                 self.first_shed_at = now if self.first_shed_at is None else self.first_shed_at
                 self._event(now, "feeder_trip", f"AUFLS stage {stage+1}: {len(group)} modeled blocks opened at {frequency:.3f} Hz")
+                local_kw = sum(self.shed_w.get(b.idx, 0.0) for b in group) / 1000
+                campus_feeder = getattr(self, "campus_aufls_stage1", False) and stage == 0
+                with_load = sum(1 for b in group if b.campus["use"] not in ("construction", "shelter")) if campus_feeder else len(group)
+                what = (f"opened the RVCE 11 kV feeder ({with_load} campus buildings, {local_kw:.0f} kW on campus; "
+                        f"{self.cfg.ufls_relief[0] * 100:.0f} % of regional load for frequency)" if campus_feeder else
+                        f"opened {len(group)} feeder blocks ({local_kw:.0f} kW)")
                 self.decisions.append({
                     "t": round(now, 2), "kind": "aufls", "policy": "AUFLS relay", "stage": stage + 1,
                     "threshold_hz": threshold, "f": round(frequency, 3), "buildings": [b.idx for b in group],
-                    "relief_kw": round(self.ufls_relief_w[stage] / 1000, 1),
+                    "relief_kw": round(self.ufls_relief_w[stage] / 1000, 1), "local_kw": round(local_kw, 1),
+                    "campus_feeder": campus_feeder,
                     "summary": f"Frequency stayed at or below {threshold:.1f} Hz for {self.cfg.ufls_delay_s * 1000:.0f} ms, "
-                               f"so stage {stage + 1} relays opened {len(group)} feeder blocks "
-                               f"({self.ufls_relief_w[stage] / 1000:.0f} kW), interrupting every customer on them.",
+                               f"so stage {stage + 1} relays {what}, interrupting every customer on them.",
                 })
-        if any(self.ufls_feeder_tripped) and recovery_started and self.restore_stable_s >= 10.0:
-            # Shared illustrative operator permission after generation recovery and stability.
-            for building in self.macro_fleet:
-                if not building.energized and building.feeder_idx != self.faulted_feeder:
-                    building.energized = True
-                    for device in building.devices.values():
-                        if device.is_on:
-                            device.t_on = now
+        if not any(self.ufls_feeder_tripped) or not recovery_started:
+            return
+        if self.cfg.plant == "two_lag" or not self.cfg.secondary_control:
+            if self.restore_stable_s >= 10.0:
+                self._restore_all_legacy(now)
+            return
+        self._restore_staged(now, frequency)
+
+    def _restore_all_legacy(self, now):
+        """Original Phase-2 behaviour (kept for the two_lag parity mode): everything at once."""
+        for building in self.macro_fleet:
+            if not building.energized and building.feeder_idx != self.faulted_feeder:
+                building.energized = True
+                for device in building.devices.values():
+                    if device.is_on:
+                        device.t_on = now
+        self.power_dirty = True
+        self.feeder_excess_w = 0.0
+        self.ufls_feeder_tripped = [False] * 4
+        self.ufls_stage_timers = [0.0] * 4
+        self.restore_stable_s = 0.0
+        self.last_restore_at = now
+        self._event(now, "feeder_restore", "Shared simulated operator permission: generation recovered and stable for 10 s")
+
+    def _restart_offset(self, building, device):
+        """Deterministic per-building restart delay in [0, outage_restart_spread_s)."""
+        h = (building.idx * 2654435761 + sum(map(ord, device.key)) * 40503) % 1000
+        return self.cfg.outage_restart_spread_s * h / 1000.0
+
+    @staticmethod
+    def _immediate_load_w(building, now):
+        """Load that reconnects the moment supply returns (appliances still in restart lockout excluded)."""
+        return sum(d.base_w for d in building.devices.values() if d.is_on and d.user_wants and d.can_turn_on(now))
+
+    def _restore_staged(self, now, frequency):
+        """Operator restoration after AUFLS, as practised: only after reserves are deployed and
+        frequency has been stable at or above 49.90 Hz for 10 s; then in small steps (at most
+        restore_step_pu of the area load every restore_step_s), last stage first, pausing
+        whenever frequency is below 49.90 Hz so secondary control can catch up."""
+        cfg = self.cfg
+        if not self.restore_permitted:
+            if self.restore_stable_s < 10.0:
+                return
+            self.restore_permitted = True
+            self.next_restore_step = now
+            self._event(now, "restore_permission", "Operator permission: reserves deployed and frequency stable at or above "
+                        f"{cfg.threshold_recover:.2f} Hz for 10 s; restoring shed feeders in steps")
+        if now + 1e-9 < self.next_restore_step or frequency < cfg.threshold_recover:
+            return
+        self.next_restore_step = now + cfg.restore_step_s
+        step_w = cfg.restore_step_pu * self.baseline_macro_w
+        for stage in reversed(range(len(self.stage_blocks))):
+            if not self.ufls_feeder_tripped[stage]:
+                continue
+            group = [b for b in self.stage_blocks[stage] if not b.energized and b.feeder_idx != self.faulted_feeder]
+            campus_feeder = getattr(self, "campus_aufls_stage1", False) and stage == 0
+            if campus_feeder:
+                # The region's other stage-1 feeders come back step by step (this area's 5 %
+                # share); the RVCE breaker closes once that has reached the load RVCE will draw
+                # immediately on reclosing, so the reclosure itself causes no frequency step.
+                target = sum(self._immediate_load_w(b, now) for b in group)
+                if self.feeder_excess_w < target - 1e-6:
+                    self.feeder_excess_w = min(target, self.feeder_excess_w + step_w)
+                    self.power_dirty = True
+                    return
+            restored, w = [], 0.0
+            for b in group:
+                if restored and not campus_feeder and w + self.shed_w.get(b.idx, 0.0) > step_w:
+                    break
+                restored.append(b)
+                w += self.shed_w.get(b.idx, 0.0)
+            for b in restored:
+                b.energized = True
+                for device in b.devices.values():
+                    if device.is_on:
+                        device.t_on = now
+            if campus_feeder:
+                # Keep the balance continuous: until RVCE's restarting appliances bring its load
+                # back up to the level already restored regionally, the difference is held.
+                self.campus_hold_w = self.feeder_excess_w
+                self.feeder_excess_w = max(0.0, self.campus_hold_w - sum(self._immediate_load_w(b, now) for b in restored))
             self.power_dirty = True
-            self.feeder_excess_w = 0.0
-            self.ufls_feeder_tripped = [False] * 4
-            self.ufls_stage_timers = [0.0] * 4
-            self.restore_stable_s = 0.0
-            self.last_restore_at = now
-            self._event(now, "feeder_restore", "Shared simulated operator permission: generation recovered and stable for 10 s")
+            if all(b.energized for b in self.stage_blocks[stage] if b.feeder_idx != self.faulted_feeder):
+                self.ufls_feeder_tripped[stage] = False
+                self.ufls_stage_timers[stage] = 0.0
+                self._event(now, "feeder_restore", f"AUFLS stage {stage + 1} feeders restored at {frequency:.2f} Hz"
+                            + (" (RVCE 11 kV feeder reclosed)" if campus_feeder else ""))
+            if not any(self.ufls_feeder_tripped):
+                self.restore_permitted = False
+                self.restore_stable_s = 0.0
+                self.last_restore_at = now
+            return
 
     def _policy_for(self, mode):
         """Resolve a policy name once and keep its state for the whole run."""
@@ -431,6 +520,7 @@ class FleetSimulator:
         if self.power_dirty or current_t + 1e-9 >= self.next_maintenance:
             self.next_maintenance = current_t + self.cfg.dispatch_interval_s
             self.power_dirty = True
+            legacy = self.cfg.plant == "two_lag" or not self.cfg.secondary_control
             for b in self.macro_fleet:
                 for d in b.devices.values():
                     if d.shed_at is not None and d.max_pause_s and current_t - d.shed_at >= d.max_pause_s:
@@ -440,9 +530,10 @@ class FleetSimulator:
                         d.outage_pending = True
                         d.is_on = False
                         d.shed_at = current_t if d.shed_at is None else d.shed_at
-                        d.restore_at = d.t_off + d.lockout_duration
+                        d.restore_at = d.t_off + d.lockout_duration + (0.0 if legacy else self._restart_offset(b, d))
                         d.reason = "Compressor restart lockout after supply interruption"
-                    if b.energized and not d.is_on and d.user_wants and d.shed_at is not None and (d.tier != 2 or d.outage_pending) and d.can_turn_on(current_t):
+                    if (b.energized and not d.is_on and d.user_wants and d.shed_at is not None and (d.tier != 2 or d.outage_pending)
+                            and d.can_turn_on(current_t) and (legacy or not d.outage_pending or current_t + 1e-9 >= d.restore_at)):
                         d.turn_on(current_t)
                         d.longest_pause_s = max(d.longest_pause_s, current_t - d.shed_at)
                         d.outage_pending = False
@@ -451,6 +542,11 @@ class FleetSimulator:
                         d.turn_on(current_t)
                         d.reason = "Requested load started after supply and lockout checks"
         policy.on_step(self, current_t, grid_freq)
+        if self.campus_hold_w is not None:
+            local_w = sum(b.get_total_power_w(current_t) for b in self.campus_buildings if b.energized)
+            self.feeder_excess_w = max(0.0, self.campus_hold_w - local_w)
+            if self.feeder_excess_w == 0.0:
+                self.campus_hold_w = None
         total_w = self.total_power(current_t) + self.feeder_excess_w
         if policy.dispatches and current_t + 1e-9 >= self.next_dispatch:
             self.next_dispatch = current_t + self.cfg.dispatch_interval_s

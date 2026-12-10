@@ -69,8 +69,8 @@ They are different timescales, objectives and control problems.
 
 - **Customers interrupted per event:**
   - AUFLS only: 11.1, and it operates 0.56 AUFLS stages on average.
-  - Fixed threshold rule: 12.8.
-  - Local relays: 11.6.
+  - Fixed threshold rule: 12.4.
+  - Local relays: 15.1.
   - **NP-MRD: 1.1.**
   - **Hybrid: 1.4.**
 - **NP-MRD against AUFLS:** 10.0 fewer customers per event (95 % CI 8.8–11.1).

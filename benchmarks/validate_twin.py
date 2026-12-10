@@ -96,7 +96,7 @@ def replay_event(event, mode):
     sim = SimulationController(sc)
     sim.grid.reset(loss=sc.generation_loss, t_rec=sc.t_recover, disturbance=sc.disturbance,
                    initial_frequency_hz=event["initial_hz"])
-    campus = sim.fleet.campus_buildings
+    campus = [b for b in sim.fleet.campus_buildings if b.campus["use"] not in ("construction", "shelter")]   # no-load sites excluded
     worst = Counter()
     paused_peak = 0
     essential_lost = False

@@ -85,8 +85,10 @@ function render(t, replays) {
   $("tl-scrub").value = t;
   $("tl-time").textContent = `${t.toFixed(1)} s`;
   const hz = $("hz");
-  hz.dataset.band = frame.f <= 49.4 ? "aufls" : frame.f < 49.9 ? "alert" : "normal";
-  $("hz-value").textContent = frame.f.toFixed(3);
+  const blackout = !!frame.x;
+  hz.dataset.band = blackout ? "blackout" : frame.f <= 49.4 ? "aufls" : frame.f < 49.9 ? "alert" : frame.f > 50.05 ? "high" : "normal";
+  $("hz-value").textContent = blackout ? "Blackout" : frame.f.toFixed(3);
+  renderGridAlert(main, frame, replays.length === 2);
   if (replays.length === 2) {
     const [a, b] = replays;
     const sa = a.stateAt(t), sb = b.stateAt(t);
@@ -98,6 +100,7 @@ function render(t, replays) {
   }
   renderPowerSummary(t);
   if (S.directoryOpen) updateDirectory();
+  layoutOverlays();
   if (S.mode === "story") renderStoryKpis(t);
   if (S.mode === "explore") renderExploreKpis(t);
   if (S.selected) renderBuilding(S.selected);
@@ -116,27 +119,62 @@ function placeLabels() {
     if (!meta) continue;
     const s = state[meta.i];
     const sel = S.selected?.kind === "campus" && S.selected.building.id === b.id;
-    if (s === 0 && !sel && !b.essential_building) continue;
+    if ((s === 0 || noLoad(b)) && !sel && !b.essential_building) continue;
     const kw = frame.k[r.data.campus_ids.indexOf(b.id)] ?? 0;
     const nm = esc(b.name || b.label || "Block " + b.id);
     const text = s === 2 ? `<b>No supply</b> · ${nm}` : s === 3 ? `<b>Grid cut · essentials on DG</b> · ${nm}`
       : s === 1 ? `<b>Appliances paused</b> · ${nm}` : b.essential_building ? `<span class="cross">✚</span> <b>Protected</b> · ${nm} · ${kw.toFixed(1)} kW` : `${nm} · ${kw.toFixed(0)} kW`;
     items.push({ b, cls: s === 2 ? "open" : s === 3 ? "protected" : s === 1 ? "curtailed" : b.essential_building ? "essential" : "", sel, text });
   }
-  // Simple collision avoidance: nudge a label upwards until it clears those already placed.
+  // Collision avoidance: nudge a label upwards until it clears those already placed; drop it if it
+  // still collides, or if it would sit under a panel, card or overlay (it could not be read there).
+  const blocked = overlayRects();
   const placed = [];
+  const hits = (a, r) => a.x0 < r.x1 && a.x1 > r.x0 && a.y0 < r.y1 && a.y1 > r.y0;
   host.innerHTML = items.slice(0, 14).map(({ b, cls, sel, text }) => {
     const p = S.world.screen(b.centroid[0], b.centroid[1], b.height_m + 4);
     if (!p.visible) return "";
-    let y = p.y;
-    for (let guard = 0; guard < 6 && placed.some((q) => Math.abs(q.x - p.x) < 150 && Math.abs(q.y - y) < 26); guard++) y -= 28;
-    placed.push({ x: p.x, y });
+    const w = 6.6 * text.replace(/<[^>]+>/g, "").length + 22;
+    const box = (y) => ({ x0: p.x - w / 2, x1: p.x + w / 2, y0: y - 26, y1: y });
+    let y = p.y, guard = 0;
+    while (guard++ < 6 && placed.some((q) => hits(box(y), q))) y -= 28;
+    if (placed.some((q) => hits(box(y), q)) || blocked.some((r) => hits(box(y), r))) return "";
+    placed.push(box(y));
     return `<div class="label ${cls} ${sel ? "selected" : ""}" data-id="${b.id}" style="left:${p.x}px;top:${y}px">${text}</div>`;
   }).join("");
   host.querySelectorAll(".label").forEach((el) => el.addEventListener("click", () => {
     const b = S.campus.buildings.find((x) => x.id === +el.dataset.id);
     selectBuilding({ kind: "campus", building: b });
   }));
+}
+
+/** Rectangles (stage coordinates) of visible panels and overlays that labels must not sit under. */
+function overlayRects() {
+  const stage = $("stage").getBoundingClientRect();
+  return ["panel-story", "panel-compare", "panel-explore", "building-card", "explainer", "power-sum", "grid-alert", "view-tools"]
+    .map((id) => $(id)).filter((el) => el && !el.hidden && el.offsetParent)
+    .map((el) => { const r = el.getBoundingClientRect(); return { x0: r.left - stage.left - 6, x1: r.right - stage.left + 6, y0: r.top - stage.top - 6, y1: r.bottom - stage.top + 6 }; });
+}
+
+/** Centre the campus power bar and the grid alert in the free space between the left panel and
+ *  the right-hand card or explainer, so neither slides under them. */
+function layoutOverlays() {
+  const sum = $("power-sum"), alert = $("grid-alert");
+  if (innerWidth <= 900) { for (const el of [sum, alert]) { el.style.left = el.style.maxWidth = ""; } return; }
+  const stage = $("stage").getBoundingClientRect();
+  let left = 16, right = stage.width - 16;
+  for (const id of ["panel-story", "panel-compare", "panel-explore"]) {
+    const el = $(id); if (el.hidden) continue;
+    left = Math.max(left, el.getBoundingClientRect().right - stage.left + 12);
+  }
+  for (const id of ["building-card", "explainer"]) {
+    const el = $(id); if (el.hidden) continue;
+    right = Math.min(right, el.getBoundingClientRect().left - stage.left - 12);
+  }
+  for (const el of [sum, alert]) {
+    el.style.left = `${(left + right) / 2}px`;
+    el.style.maxWidth = `${Math.max(240, right - left)}px`;
+  }
 }
 
 // ---------------------------------------------------------------- building card
@@ -171,13 +209,36 @@ function itemStatus(item, s, essentialBuilding) {
   return ["on", essentialBuilding || item.essential ? "On · protected" : "On"];
 }
 
+const noLoad = (b) => b.use === "construction" || b.use === "shelter";
+/** Power for display: watts below 1 kW (a building on backup may draw only a few watts). */
+const fmtKw = (kw) => (kw > 0 && kw < 1 ? `${Math.round(kw * 1000)} W` : `${kw.toFixed(1)} kW`);
+
+/** Grid-level warnings that building colours alone cannot show. */
+function renderGridAlert(r, frame, split) {
+  const el = $("grid-alert");
+  const mode = r.data.scenario.mode;
+  let msg = "";
+  if (frame.x) {
+    msg = `<b>Blackout.</b> Frequency fell to 47.5 Hz, the lowest frequency generators must ride through (CEA connectivity
+      standards), so generators disconnected and the grid collapsed. Only UPS / generator-backed essential circuits stay on.`;
+  } else if (mode === "none" && frame.f < 49.4) {
+    msg = `<b>No protection is acting.</b> Nothing disconnects any load, so every building stays supplied, but frequency is
+      ${frame.f.toFixed(2)} Hz: below the 49.4 Hz AUFLS setting and outside the normal 49.90–50.05 Hz band. Generators ride
+      through down to 47.5 Hz; a larger loss collapses the grid and everything goes dark.`;
+  } else if (frame.f > 50.05 && !split) {
+    msg = `<b>Frequency above the normal band (50.05 Hz).</b> More load is switched off than the shortfall requires.`;
+  }
+  el.hidden = !msg || split;
+  el.innerHTML = msg;
+}
+
 function renderPowerSummary() {
   const el = $("power-sum");
   if (!S.current.length || S.current.length === 2 || !S.campus) { el.hidden = true; return; }
   const counts = [0, 0, 0, 0];
   let kw = 0, normal = 0;
   for (const b of S.campus.buildings) {
-    if (!b.campus) continue;
+    if (!b.campus || noLoad(b)) continue;
     const n = campusNow(b);
     if (!n) continue;
     counts[n.s]++; kw += n.kw; normal += n.normal;
@@ -200,9 +261,12 @@ function renderDirectory() {
       || (x.b.name || x.b.label || "").localeCompare(y.b.name || y.b.label || ""));
   const list = rows.map(({ b, n }) => {
     const s = n?.s ?? 0;
+    if (noLoad(b)) return `<li><button data-id="${b.id}"><span class="dot noload"></span>
+      <span class="nm">${esc(b.name || b.label || "Unnamed block")} <span class="muted">· ${b.use === "shelter" ? "canopy" : "under construction"}</span></span>
+      <span class="kw">no load</span></button></li>`;
     return `<li><button data-id="${b.id}"><span class="dot ${STATUS[s][0]}"></span>
       <span class="nm">${esc(b.name || b.label || "Unnamed block")}${b.essential_building ? ' <span class="badge ess">protected</span>' : ""}</span>
-      <span class="kw">${n ? n.kw.toFixed(1) : "–"} kW</span></button></li>`;
+      <span class="kw">${n ? fmtKw(n.kw) : "–"}</span></button></li>`;
   }).join("");
   const focused = document.activeElement?.id === "dir-q";
   card.innerHTML = `<button class="icon-btn close" aria-label="Close">✕</button><h3>Campus buildings</h3>
@@ -220,10 +284,11 @@ function renderDirectory() {
 }
 function updateDirectory() {
   $("building-card").querySelectorAll(".directory button").forEach((btn) => {
-    const n = campusNow(S.campus.buildings.find((x) => x.id === +btn.dataset.id));
-    if (!n) return;
+    const b = S.campus.buildings.find((x) => x.id === +btn.dataset.id);
+    const n = campusNow(b);
+    if (!n || noLoad(b)) return;
     btn.querySelector(".dot").className = "dot " + STATUS[n.s][0];
-    btn.querySelector(".kw").textContent = n.kw.toFixed(1) + " kW";
+    btn.querySelector(".kw").textContent = fmtKw(n.kw);
   });
 }
 $("open-directory").addEventListener("click", () => {
@@ -241,7 +306,8 @@ function renderBuilding(hit) {
   if (hit.kind === "campus") {
     const b = hit.building, n = campusNow(b) || { s: 0, kw: 0, normal: 0 };
     const eq = S.campus.equipment.items;
-    const status = b.essential_building && n.s === 0 ? ["essential", "Protected building · never cut · essential supply"] : STATUS[n.s];
+    const status = noLoad(b) ? ["noload", b.use === "shelter" ? "Open canopy · no electrical load" : "Under construction · no electrical load"]
+      : b.essential_building && n.s === 0 ? ["essential", "Protected building · never cut · essential supply"] : STATUS[n.s];
     const rows = (b.inventory || []).slice().sort((x, y) => y.count * y.watts - x.count * x.watts).map((it) => {
       const spec = eq[it.key], [cls, label] = itemStatus(it, n.s, b.essential_building);
       const tag = it.essential ? '<span class="tag ess">essential</span>' : it.flexible ? '<span class="tag flex">flexible</span>' : "";
@@ -254,8 +320,8 @@ function renderBuilding(hit) {
     card.innerHTML = `<button class="icon-btn close" aria-label="Close">✕</button>
       <h3>${esc(b.name || b.label || "Unnamed building")}${b.essential_building ? ' <span class="badge ess">protected</span>' : ""}</h3>
       <div class="state"><span class="dot ${status[0]}"></span>${status[1]}</div>
-      <div class="meter"><div><b>${n.kw.toFixed(1)}</b> kW now</div><div>${n.normal.toFixed(1)} kW normal</div>
-        <div>${b.connected_kw.toFixed(0)} kW installed</div><div>${b.essential_kw.toFixed(1)} kW essential</div></div>
+      <div class="meter"><div><b>${fmtKw(n.kw)}</b> now</div><div>${fmtKw(n.normal)} normal</div>
+        <div>${b.connected_kw.toFixed(0)} kW installed</div><div>${fmtKw(b.essential_kw)} essential</div></div>
       <dl class="kv"><dt>Institution</dt><dd>${esc(b.institution || "—")}</dd><dt>Use</dt><dd>${esc(b.use)}</dd>
         <dt>Floors</dt><dd>${b.floors} · ${b.height_m} m (${b.floors_source === "assumed" ? "assumed" : "OpenStreetMap"})</dd>
         ${rooms ? `<dt>Spaces</dt><dd>${esc(rooms)}</dd>` : ""}
@@ -395,7 +461,7 @@ function renderCompare(t) {
   if (S.mode !== "compare" && !(S.mode === "story" && SCENES[S.sceneIndex].compare)) return;
   const [a, b] = S.current;
   const ca = a.countersAt(t), cb = b.countersAt(t);
-  const rows = [["Customers affected", ca.affected, cb.affected, true], ["Feeder blocks cut now", ca.cut, cb.cut, true],
+  const rows = [["Customers affected", ca.affected, cb.affected, true], ["Buildings off grid now", ca.cut, cb.cut, true],
     ["AUFLS stages", ca.stages, cb.stages, true], ["Lowest frequency (Hz)", ca.fmin.toFixed(3), cb.fmin.toFixed(3), false]];
   const cls = (x, y, lower) => (+x === +y ? "" : (lower ? +x < +y : +x > +y) ? "better" : "worse");
   if (S.mode === "compare") {
@@ -424,7 +490,7 @@ $("x-run").addEventListener("click", async () => {
   const scenario = { mode: $("x-mode").value, generation_loss: +$("x-loss").value / 100, grid_inertia_h: +$("x-H").value,
     mechanical_gain: +$("x-km").value, participation: +$("x-part").value / 100, comm_latency_s: lat, comm_jitter_s: lat / 2,
     comm_loss: +$("x-pl").value / 100, campus: true, campus_aufls_stage1: $("x-feeder").checked, t_recover: 60, seed: 42 };
-  busy(true, "Simulating 270 s of grid time…");
+  busy(true, "Simulating 6 minutes of grid time…");
   $("x-run").disabled = true;
   try {
     const r = new Replay(await fetchJSON("/api/replay", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(scenario) }));
@@ -440,8 +506,8 @@ function renderExploreKpis(t) {
   const r = S.current[0];
   if (!r) return;
   const c = r.countersAt(t), m = r.data.metrics;
-  $("x-kpis").innerHTML = [["Lowest frequency", `${c.fmin.toFixed(3)} Hz`], ["AUFLS stages", c.stages], ["Customers affected", c.affected],
-    ["Feeder blocks cut now", c.cut], ["Appliances paused now", c.paused], ["Critical energy lost (run)", `${m.critical_energy_not_served_wh.toFixed(2)} Wh`],
+  $("x-kpis").innerHTML = [["Lowest frequency", r.frames.some((f) => f.x && f.t <= t) ? "Blackout (47.5 Hz)" : `${c.fmin.toFixed(3)} Hz`], ["AUFLS stages", c.stages], ["Customers affected", c.affected],
+    ["Buildings off grid now", c.cut], ["Appliances paused now", c.paused], ["Critical energy lost (run)", `${m.critical_energy_not_served_wh.toFixed(2)} Wh`],
     ["Deferred energy (run)", `${(m.total_unserved_wh / 1000).toFixed(2)} kWh`]].map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("");
 }
 

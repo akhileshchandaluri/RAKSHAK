@@ -45,6 +45,22 @@ class GridConfig(BaseModel):
 
     # Staggered Restoration Parameters
     restore_spread: float = 40.0   # Max delay spread (seconds) for randomized MAC hashing
+    # Secondary frequency control (AGC) and operator restoration, used with the SFR plant.
+    # The "two_lag" plant keeps the original open-loop recovery for bit-for-bit parity.
+    # Reserves are deployed from t_recover; an integral controller on frequency error
+    # (time constant T_I, bias beta = D + K_m/R) replaces the lost generation, ramp-limited
+    # to (loss / 30 s). The 270 s window compresses the minutes over which secondary
+    # reserves act in practice; the first-minute dynamics are unaffected.
+    secondary_control: bool = True
+    secondary_time_constant_s: float = 20.0
+    # Shed feeders are restored by the operator in steps of at most this share of the
+    # area's load, one step every restore_step_s, only while f >= threshold_recover.
+    restore_step_pu: float = 0.01
+    restore_step_s: float = 2.0
+    # After a supply interruption, appliances with a restart lockout (AC compressors) come back
+    # after lockout + a per-building delay spread uniformly over this window, so restart
+    # delays range over 3-5 min for a 180 s lockout (anti-short-cycle timers differ by unit).
+    outage_restart_spread_s: float = 120.0
     restore_hold_s: float = 3.0
     restore_guard_hz: float = 49.85
     dispatch_interval_s: float = 0.5

@@ -290,6 +290,7 @@ export class World {
         mesh.userData = { building: b, kind: "campus" };
         scene.add(mesh);
         this.campusMeshes.set(b.id, mesh);
+        mesh.userData.noLoad = b.use === "construction" || b.use === "shelter";   // no electrical load
         continue;
       }
       const { roof, walls } = splitExtrude(geo);
@@ -581,7 +582,7 @@ export class World {
     const o = mesh.userData.overlay;
     const sel = this.selected === mesh.userData.building.id;
     o.color.set(sel ? 0x5b9cf5 : s === 1 ? 0xffa21f : s === 2 ? 0xff3b30 : s === 3 ? 0xa78bfa : 0x22c55e);
-    o.opacity = sel ? 0.5 : s === 1 || s === 2 ? 0.6 : s === 3 ? 0.55 : this.powerTint ? 0.22 : 0.0;
+    o.opacity = sel ? 0.5 : mesh.userData.noLoad ? 0.0 : s === 1 || s === 2 ? 0.6 : s === 3 ? 0.55 : this.powerTint ? 0.22 : 0.0;
     mesh.material = o;
     mesh.renderOrder = 10;
     mesh.castShadow = false;
@@ -645,7 +646,7 @@ export class World {
       const s = mesh.userData.state ?? 0;
       const facade = (mesh.userData.solid || mesh.material)[1];
       facade.emissive.set(s === 3 ? 0x9b7bff : 0xffc477);
-      facade.emissiveIntensity = s === 2 ? 0 : s === 3 ? 0.35 : glow * (s === 1 ? 0.6 : 1);
+      facade.emissiveIntensity = mesh.userData.noLoad || s === 2 ? 0 : s === 3 ? 0.35 : glow * (s === 1 ? 0.6 : 1);
     }
   }
 
@@ -681,10 +682,15 @@ export class World {
     for (const [i, id] of this.fleetToCampus) {
       const mesh = this.campusMeshes.get(id);
       if (!mesh) continue;
-      const s = state[i];
+      const s = mesh.userData.noLoad ? 0 : state[i];   // construction sites and canopies have no load
       mesh.userData.state = s;
       const [roof, facade] = mesh.userData.solid || mesh.material;   // overlay replaces it in photoreal
       const tint = STATE_TINT[s] || STATE_TINT[0];
+      if (mesh.userData.noLoad) {
+        facade.color.set(0xb9b4ab); roof.color.set(this.selected === id ? 0x8fb4ff : 0x8c8f94);
+        this.styleCampus(mesh);
+        continue;
+      }
       facade.color.setRGB(0.953 * tint.r, 0.937 * tint.g, 0.906 * tint.b);
       roof.color.set(s === 1 ? 0xf2a93b : s === 2 ? 0x24272d : s === 3 ? 0x4b3f73 : this.selected === id ? 0x8fb4ff : 0x9db7dc);
       this.styleCampus(mesh);
@@ -696,7 +702,7 @@ export class World {
     this.selected = id;
     for (const mesh of this.campusMeshes.values()) this.styleCampus(mesh);
     for (const [bid, mesh] of this.campusMeshes) {
-      if ((mesh.userData.state ?? 0) === 0) (mesh.userData.solid || mesh.material)[0].color.set(bid === id ? 0x8fb4ff : 0x9db7dc);
+      if ((mesh.userData.state ?? 0) === 0) (mesh.userData.solid || mesh.material)[0].color.set(bid === id ? 0x8fb4ff : mesh.userData.noLoad ? 0x8c8f94 : 0x9db7dc);
     }
   }
 

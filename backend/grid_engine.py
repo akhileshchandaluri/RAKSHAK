@@ -33,6 +33,9 @@ class GridEngine:
         self.medical_minutes_lost = 0.0
         self.post_shed_peak_load = 0.0
         self.generation_pu = self.load_pu = 1.0
+        # Secondary control (AGC) output, pu; see GridConfig.secondary_control.
+        self.p_sec = 0.0
+        self.agc = self.cfg.secondary_control and self.cfg.plant == "sfr_reheat"
 
     def compute_rocof(self, window_points=5):
         window = min(window_points, len(self.history_f))
@@ -44,13 +47,29 @@ class GridEngine:
     def disturbance_magnitude(self, time_s):
         if time_s < self.t_trip:
             return 0.0
+        if self.agc:
+            # The tripped unit stays out; reserves (p_sec) restore the balance instead.
+            return self.loss
         return self.loss * max(0.0, 1.0 - max(0.0, time_s - self.t_rec) / self.ramp)
 
     def get_generation_supply(self, time_s):
         magnitude = self.disturbance_magnitude(time_s)
         if self.disturbance == "solar_surplus":
-            return 1.0 + magnitude
-        return 1.0 - magnitude if self.disturbance == "generation_loss" else 1.0
+            return 1.0 + magnitude + self.p_sec
+        if self.disturbance == "generation_loss":
+            return 1.0 - magnitude + self.p_sec
+        return 1.0 + self.p_sec if self.disturbance == "demand_surge" else 1.0
+
+    def _step_secondary(self):
+        """Integral (AGC) action on the frequency error, active once reserves are deployed."""
+        cfg = self.cfg
+        if not self.agc or self.collapsed or self.disturbance == "feeder_fault" or self.t < max(self.t_rec, self.t_trip):
+            return
+        beta = cfg.D + cfg.mechanical_gain / cfg.governor_droop        # frequency bias, pu/pu
+        rate = -(beta / cfg.secondary_time_constant_s) * self.x          # ACE / T_I, pu/s
+        limit = self.loss / self.ramp if self.loss > 0 else 0.0
+        rate = max(-limit, min(limit, rate))
+        self.p_sec = max(-self.loss, min(self.loss, self.p_sec + rate * self.dt))
 
     def demand_disturbance(self, time_s):
         return self.disturbance_magnitude(time_s) if self.disturbance == "demand_surge" else 0.0
@@ -106,6 +125,7 @@ class GridEngine:
                 self.blackout_events += 1
                 self.f = cfg.f_collapse
 
+        self._step_secondary()
         self.generation_pu = 0.0 if self.collapsed else demand if self.disturbance == "feeder_fault" else supply + self.pm
         self.load_pu = 0.0 if self.collapsed else demand
         self.history_f.append(self.f)

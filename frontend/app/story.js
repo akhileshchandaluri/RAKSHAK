@@ -36,17 +36,18 @@ export const SCENES = [
   {
     id: "aufls", step: "Today",
     title: "Under-frequency load shedding cuts whole feeders",
-    replay: "aufls", from: 6.6, to: 30,
+    replay: "aufls", from: 6.6, to: 75,
     camera: CLOSE_VIEW,
     kpis: (c) => [["Lowest frequency", `${c.fmin.toFixed(3)} Hz`, c.fmin <= 49.4 ? "bad" : ""],
-      ["AUFLS stages", c.stages, c.stages ? "bad" : ""], ["Campus blocks off grid", c.campusCut, c.campusCut ? "bad" : ""],
+      ["AUFLS stages", c.stages, c.stages ? "bad" : ""], ["Campus buildings off grid (peak)", c.campusCutPeak, c.campusCutPeak ? "bad" : ""],
       ["Customers interrupted", c.affected, c.affected ? "bad" : ""]],
     body: () => `
       <p>Frequency touches 49.4 Hz and the stage-1 relays open. RVCE takes its supply from one 11 kV feeder, so
       <strong>the whole campus loses the grid at once</strong>, whatever it was running: lecture halls, labs, hostels.
       Only essential circuits (smart boards, servers, network, lifts, water pumps) carry on from the UPS and the 980 kVA
-      generators, shown in violet; buildings without them go dark. The Medical Centre is on a protected supply.</p>
-      <p>The relays only see frequency. They cannot tell a geyser from a server room.</p>`,
+      generators, shown in violet. The Medical Centre is on a protected supply and stays green.</p>
+      <p>The relays only see frequency. They cannot tell a geyser from a server room. The campus stays off grid until
+      reserves arrive (60 s) and the operator recloses the feeder; air conditioners then restart over 3–5 minutes.</p>`,
   },
   {
     id: "threshold", step: "A simple fix",
@@ -84,7 +85,7 @@ export const SCENES = [
     camera: CAMPUS_VIEW,
     body: () => `
       <p>Real smart-home links are slow and lossy. Here every command takes about 1.5 s to arrive and <strong>40 % are lost</strong>.</p>
-      <p><strong>Left:</strong> central control alone reacts too late: frequency reaches 49.4 Hz, AUFLS trips, and more homes are affected.
+      <p><strong>Left:</strong> central control alone reacts too late: frequency reaches 49.4 Hz, AUFLS trips and the whole RVCE feeder loses the grid.
       <strong>Right:</strong> Rakshak's hybrid sends each appliance, in advance, the rate of fall it should react to.
       They switch off locally within 0.25 s, with no message needed, and the central predictor refines afterwards.</p>`,
   },

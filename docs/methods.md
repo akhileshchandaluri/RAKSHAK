@@ -85,6 +85,29 @@ The implied intensity is about 35 kWh/m²/yr, a third of the BEE institute bench
   - under NP-MRD and the hybrid, no campus block loses supply;
   - the Medical Centre supplied in every case.
 
+## Frequency thresholds and recovery
+
+| Frequency | Meaning in the model | Source |
+|---|---|---|
+| 49.90–50.05 Hz | Normal band; restoration only above 49.90 Hz | CERC IEGC |
+| 49.60 Hz | Fixed-threshold heuristic starts shedding | Project baseline |
+| 49.45 Hz | Rakshak target (49.40 + 0.05 Hz margin) | Margin swept in E3 |
+| 49.4 / 49.2 / 49.0 / 48.8 Hz | AUFLS stages 1–4 (5/6/7/7 % of load), 100 ms dwell | SRPC task force 2024 |
+| 47.5 Hz | Generator ride-through limit; below it the grid collapses (blackout) | CEA Technical Standards for Connectivity to the Grid, Part II B2(2) |
+
+With no protection nothing disconnects any load, so every building stays supplied while frequency is below 49.4 Hz; only at 47.5 Hz do generators trip and everything goes dark.
+
+**Reserves and restoration (SFR plant).**
+- **Reserves:** the tripped generation stays out. From the reserve deployment time (`t_recover`), secondary control is an integral controller on frequency error. Its parameters: bias β = D + K_m/R, time constant 20 s, ramp limit equal to the lost generation per 30 s (`GridConfig.secondary_*`). The 270 s window compresses the minutes over which secondary reserves act; the first-minute dynamics are unchanged.
+- **Operator restoration** of AUFLS feeders (`FleetSimulator._restore_staged`):
+  - waits until reserves are deployed and frequency has been ≥ 49.90 Hz with |RoCoF| < 0.1 Hz/s for 10 s;
+  - recloses in steps of ≤ 1 % of load every 2 s, last stage first, pausing below 49.90 Hz.
+- **RVCE feeder:** the region's stage-1 share is restored step by step, and the breaker closes when that reaches the load RVCE draws on reclosing. This avoids a frequency step from reclosing a block that is large relative to the modelled area.
+- **Rakshak restoration (NP-MRD, hybrid):** while reserves are still on their way, the controller keeps frequency just above AUFLS with the least relief (floor 49.40 + m + 0.05 Hz). Once frequency has returned to the normal band (≥ 49.90 Hz), it reconnects appliances only while frequency is in the band, keeping the predicted dip (restart surge included) within 0.10 Hz of it. At least one appliance is allowed per step, so large single loads are not stranded.
+- **Replay length:** the twin's replays run for 360 s, against 270 s in the experiments, so the full recovery is visible. Paused air conditioners may only restart after their 180 s lockout.
+- **Restart dispersion:** after a supply interruption, compressor appliances restart after their lockout plus a per-building delay of up to 120 s (3–5 min in total).
+- **Parity:** the `two_lag` plant keeps the original open-loop recovery and all-at-once restoration, for bit-for-bit parity with the Phase 2 simulator.
+
 ## Declared assumptions (swept or flagged)
 
 - Governor gain K_m = 0.15 from leave-one-event-out calibration (`benchmarks/results/calibration.json`). Both events were arrested by AUFLS, so this is an upper bound, not an identified value. K_m = 0.95 is reported as sensitivity (experiment E5).

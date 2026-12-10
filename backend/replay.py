@@ -14,11 +14,15 @@ import json
 import threading
 from pathlib import Path
 
-from simulation import DURATION, ScenarioRequest, SimulationController
+from simulation import ScenarioRequest, SimulationController
 
 ROOT = Path(__file__).resolve().parents[1]
 CACHE = ROOT / "var" / "replays"
 FRAME_DT = 0.5
+# The twin's replays run past the 270 s experiment window so the whole recovery is visible:
+# paused air conditioners may only restart after their 180 s lockout, and secondary control
+# then needs a minute or two to absorb them after large events.
+REPLAY_DURATION = 360.0
 
 STORY_BASE = dict(campus=True, campus_aufls_stage1=True, generation_loss=0.05, grid_inertia_h=3.0,
                   mechanical_gain=0.15, t_recover=60.0, seed=42)
@@ -52,13 +56,16 @@ def _state(building, collapsed):
     if not building.energized or collapsed:
         return 2
     for device in building.devices.values():
-        if device.tier == 2 and device.shed_at is not None:
+        # Paused by a control policy. Appliances waiting out their compressor restart delay
+        # after a supply interruption (outage_pending) are not paused: they restart by themselves.
+        if device.tier == 2 and device.shed_at is not None and not device.outage_pending:
             return 1
     return 0
 
 
 def build_replay(scenario, inventory=None):
     sim = SimulationController(scenario, inventory)
+    sim.horizon = REPLAY_DURATION
     fleet, grid = sim.fleet, sim.grid
     previous = [None] * len(fleet.macro_fleet)
     frames = []
@@ -78,9 +85,11 @@ def build_replay(scenario, inventory=None):
                 "l": round(grid.load_pu, 4), "g": round(grid.generation_pu, 4),
                 "p": prediction["predicted_min_hz"] if prediction and abs(prediction["time"] - grid.t) <= FRAME_DT else None,
                 "k": [round((b.get_total_power_w(now) if b.energized and not grid.collapsed else
-                             (b.critical_w if b.on_backup else 0.0)) / 1000, 1)
+                             (b.critical_w if b.on_backup else 0.0)) / 1000, 2)
                       for b in fleet.campus_buildings],
                 "c": changes,
+                **({"x": 1} if grid.collapsed else {}),    # grid collapsed: blackout
+                "ps": round(grid.p_sec, 4),                  # secondary control (AGC) output, pu
             })
             next_frame += FRAME_DT
         if sim.complete:
@@ -93,10 +102,12 @@ def build_replay(scenario, inventory=None):
         if getattr(b, "campus", None):
             entry["campus_id"] = b.campus["id"]
             entry["essential_building"] = bool(getattr(b, "essential_building", False))
+            entry["no_load"] = b.campus["use"] in ("construction", "shelter")
+            entry["customer"] = str(getattr(b, "customer_id", b.idx))   # RVCE buildings share one connection
             entry["essential_kw"] = round(b.critical_w / 1000, 2)
         index.append(entry)
     return {
-        "scenario": scenario.model_dump(), "frame_dt": FRAME_DT, "duration": DURATION,
+        "scenario": scenario.model_dump(), "frame_dt": FRAME_DT, "duration": REPLAY_DURATION,
         "frames": frames, "events": fleet.event_log, "decisions": fleet.decisions,
         "metrics": snapshot["metrics"], "nadir": snapshot["metrics"]["nadir"],
         "buildings": index, "campus_ids": [b.campus["id"] for b in fleet.campus_buildings],

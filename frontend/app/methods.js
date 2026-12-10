@@ -21,6 +21,36 @@ export function renderMethods(root) {
   <p>Using appliances to avoid load shedding has been proposed before (e.g. Wang et al., <em>Energies</em> 2016); the
   contribution is the combination above. See <code>docs/literature_review.md</code>.</p>
 
+  <h2>Frequency thresholds used</h2>
+  <table class="thr"><thead><tr><th>Frequency</th><th>Meaning in the model</th><th>Source</th></tr></thead><tbody>
+    <tr><td>49.90–50.05 Hz</td><td>Normal operating band; restoration only starts once frequency is back above 49.90 Hz</td><td>CERC Indian Electricity Grid Code</td></tr>
+    <tr><td>49.60 Hz</td><td>Fixed-threshold heuristic (the original rule) starts switching appliances off</td><td>Project baseline</td></tr>
+    <tr><td>49.45 Hz</td><td>Rakshak's target: smallest relief that keeps the predicted minimum at or above 49.40 + 0.05 Hz margin</td><td>Margin swept in experiment E3</td></tr>
+    <tr><td>49.4 / 49.2 / 49.0 / 48.8 Hz</td><td>AUFLS stages 1–4 open whole feeders (5 / 6 / 7 / 7 % of load), 100 ms dwell</td><td>SRPC AUFLS task force, 2024</td></tr>
+    <tr><td>47.5 Hz</td><td>Lowest frequency generators must ride through; below it they disconnect and the grid collapses (blackout)</td><td>CEA Technical Standards for Connectivity to the Grid, Part II B2(2)</td></tr>
+  </tbody></table>
+  <p>With <em>no protection</em>, no relay or controller disconnects anything: every building stays supplied even while
+  frequency is below 49.4 Hz. That is the danger, not a mistake: only if frequency reaches 47.5 Hz do generators trip and
+  everything goes dark (try a 15 % loss in Explore).</p>
+
+  <h2>After the event: reserves and restoration</h2>
+  <ul>
+    <li>The tripped generator stays out. Reserves are deployed from 60 s; secondary frequency control (AGC) is an integral
+    controller on the frequency error (bias β = D + K<sub>m</sub>/R, time constant 20 s), ramp-limited to the lost
+    generation per 30 s. Real secondary reserves act over several minutes; the replay (6 min) and the experiments (270 s) compress this phase only.</li>
+    <li>Feeders opened by AUFLS are reclosed by the operator only after reserves arrive and frequency has been at or above
+    49.90 Hz for 10 s, in steps of at most 1 % of load every 2 s, last stage first, pausing whenever frequency drops
+    below 49.90 Hz.</li>
+    <li>RVCE's feeder is one 11 kV breaker; for frequency, the region's stage-1 relief (5 %) is restored step by step and
+    the RVCE breaker closes when that has reached the load RVCE draws on reclosing.</li>
+    <li>Rakshak returns paused appliances in two phases. While reserves are still on their way it keeps frequency just above
+    the AUFLS line with the least relief (returning any excess). Once frequency is back in the normal band (49.90 Hz or
+    above), it reconnects appliances only while frequency stays in the band and the predicted dip, restart surge included,
+    stays within 0.10 Hz of it.</li>
+    <li>After any supply interruption, air-conditioner compressors restart after their 180 s lockout plus a per-building
+    delay of up to 120 s (anti-short-cycle timers, 3–5 min), so they do not all restart at once.</li>
+  </ul>
+
   <h2>Models and sources</h2>
   <ul>
     <li>Grid frequency: reheat System Frequency Response model, P. M. Anderson and M. Mirheydar, IEEE TPWRS 5(3), 1990, with governor dead band and reserve limits; RK4 at 50 ms.</li>
