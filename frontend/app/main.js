@@ -237,7 +237,9 @@ function responseHtml(r, b, n) {
   else if (!units.length) own = "It has no flexible appliances (ACs or geysers), so Rakshak has nothing to pause here.";
   else if (sc.mode === "none") own = `${nUnits}: no controller acts on them in this run.`;
   else if (sc.mode === "ufls") own = `${nUnits}: not controlled in this run; only the feeder relay acts.`;
-  else if (sc.mode === "rakshak") own = `${nUnits}: paused by the fixed rule when frequency falls to ${rules.rule_hz} Hz, in proportion to the drop; restored once frequency is back above ${rules.reconnect_hz} Hz.`;
+  else if (sc.mode === "rakshak") own = `${nUnits}: candidates for the fixed rule, which acts when frequency falls to ${rules.rule_hz} Hz` +
+    (rules.rule_rocof != null ? ` (or falls faster than ${Math.abs(rules.rule_rocof)} Hz/s below ${rules.reconnect_hz} Hz)` : "") +
+    ` and pauses the measured shortfall plus a margin proportional to the frequency drop, geysers before ACs; paused units come back once frequency has held above ${rules.reconnect_hz} Hz, the compressor delay has passed and there is headroom for their restart.`;
   else if (sc.mode === "np_mrd") own = `${nUnits}: candidates for the central controller, which pauses the fewest units that keep the predicted dip above ${rules.npmrd_floor_hz} Hz.`;
   else if (sc.mode === "edge") own = `${nUnits}, each with its own under-frequency relay: ` +
     units.map((u) => `${u.key.replace("_", " ")} ${u.trip_hz?.toFixed(2)} Hz`).join(", ") + `. Each reconnects after frequency is back above ${rules.reconnect_hz} Hz and a random hold.`;
@@ -245,7 +247,7 @@ function responseHtml(r, b, n) {
     const armed = units.filter((u) => u.armed_rocof != null);
     own = `${nUnits}. Pre-armed before the event: ` + (armed.length
       ? armed.map((u) => `${u.key.replace("_", " ")} trips if RoCoF ≤ ${u.armed_rocof.toFixed(2)} Hz/s`).join(", ") + (armed.length < units.length ? `; ${units.length - armed.length} not armed (central control only)` : "")
-      : "none armed (central control only)") + ".";
+      : "none armed (central control only)") + `. The central controller can also pause units to keep the predicted dip above ${rules.npmrd_floor_hz} Hz.`;
   }
   return `<div class="respond"><b>How it responds in this run.</b> ${own} ${feeder}</div>`;
 }
@@ -390,7 +392,7 @@ function renderBuilding(hit) {
       <h3>${esc(b.name || b.label || "Unnamed building")}${b.essential_building ? ' <span class="badge ess">protected</span>' : ""}</h3>
       <div class="state"><span class="dot ${status[0]}"></span>${status[1]}</div>
       <div class="meter"><div><b>${fmtKw(n.kw)}</b> now</div><div>${fmtKw(n.normal)} normal</div>
-        <div>${b.connected_kw.toFixed(0)} kW installed</div><div>${fmtKw(b.essential_kw)} essential</div></div>
+        <div>${b.connected_kw.toFixed(0)} kW installed</div><div>${fmtKw(b.essential_kw)} of it essential</div></div>
       <dl class="kv"><dt>Institution</dt><dd>${esc(b.institution || "—")}</dd><dt>Use</dt><dd>${esc(b.use)}</dd>
         <dt>Floors</dt><dd>${b.floors} · ${b.height_m} m (${b.floors_source === "assumed" ? "assumed" : "OpenStreetMap"})</dd>
         ${rooms ? `<dt>Spaces</dt><dd>${esc(rooms)}</dd>` : ""}

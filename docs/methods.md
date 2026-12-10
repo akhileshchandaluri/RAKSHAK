@@ -62,7 +62,7 @@ This file lists every model in Rakshak v2, the source it comes from, and what is
 
 **Essential circuit.**
 - **Always on the UPS/generator-backed circuit:** smart boards, projectors, servers, Wi-Fi, lifts, water pumps, emergency exit signs and CCTV in every building, research freezers (Biotechnology, Chemical Engineering), and everything in the Medical Centre (OSM way 695545711).
-- **Sizing check:** RVCE documents 980 kVA of generators (784 kW at 0.8 pf); the essential connected load is 87 kW.
+- **Sizing check:** RVCE documents 980 kVA of generators (784 kW at 0.8 pf); the essential connected load is 92 kW (33 kW running on average).
 - **Protected feeder:** the Medical Centre is never placed in an AUFLS block.
 
 **Calibration to the meter.** RVCE's BESCOM bill for April 2024 (NAAC Cr. 7.1.2 File 2) gives:

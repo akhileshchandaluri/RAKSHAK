@@ -158,7 +158,7 @@ def build_replay(scenario, inventory=None):
         "buildings": index, "campus_ids": [b.campus["id"] for b in fleet.campus_buildings],
         "aufls_stages_hz": grid.cfg.ufls_stages, "baseline_kw": round(fleet.baseline_macro_w / 1000, 1),
         # Settings each policy acts on, for the building card.
-        "rules": {"rule_hz": grid.cfg.threshold_smart_shed, "reconnect_hz": grid.cfg.threshold_recover,
+        "rules": {"rule_hz": grid.cfg.threshold_smart_shed, "rule_rocof": grid.cfg.threshold_rocof_severe, "reconnect_hz": grid.cfg.threshold_recover,
                   "npmrd_floor_hz": round(grid.cfg.ufls_stages[0] + getattr(fleet._policy, "margin_hz", 0.0), 3),
                   "edge_band_hz": list(getattr(getattr(fleet._policy, "layer", None), "band_hz", ()) or [])},
     }
