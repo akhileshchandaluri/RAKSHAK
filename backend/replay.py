@@ -43,13 +43,22 @@ _locks = {}
 _guard = threading.Lock()
 
 
-def code_version():
-    """Changes whenever model or policy code changes, so stale replays are never served."""
+def _code_digest():
     digest = hashlib.sha256()
     for path in sorted((ROOT / "backend").rglob("*.py")):
         digest.update(path.read_bytes())
     digest.update((ROOT / "data" / "rvce" / "campus.json").read_bytes())
     return digest.hexdigest()[:12]
+
+
+# Taken once, when the server loads the code: replays are filed under the code that built them,
+# so a server left running while files change never serves its replays as the new version's.
+_CODE_VERSION = _code_digest()
+
+
+def code_version():
+    """Changes whenever model or policy code changes, so stale replays are never served."""
+    return _CODE_VERSION
 
 
 def _state(building, collapsed):

@@ -38,7 +38,18 @@ async function replay(preset) {
   return S.replays.get(preset);
 }
 
-function busy(on, text = "Simulating…") { $("loading").hidden = !on; $("loading-text").textContent = text; }
+// The overlay stays up while any simulation is pending (a preset and a custom run can overlap).
+let busyCount = 0;
+function busy(on, text = "Simulating…") {
+  busyCount = Math.max(0, busyCount + (on ? 1 : -1));
+  $("loading").hidden = busyCount === 0;
+  if (on) $("loading-text").textContent = text;
+}
+
+// Each scene, mode, preset or run takes a ticket; a slower earlier request whose result arrives
+// later is then dropped instead of replacing what the user chose since.
+let loadSeq = 0;
+const ticket = () => { const n = ++loadSeq; return () => n === loadSeq; };
 
 // ---------------------------------------------------------------- player
 const player = new Player({ onFrame: (t, replays) => render(t, replays) });
@@ -460,6 +471,7 @@ function renderStoryKpis(t) {
 }
 
 async function showScene(i) {
+  const current = ticket();
   S.sceneIndex = Math.max(0, Math.min(SCENES.length - 1, i));
   const scene = SCENES[S.sceneIndex];
   $("explainer").hidden = true;
@@ -487,7 +499,7 @@ async function showScene(i) {
     return;
   }
   const replays = scene.compare ? await Promise.all(scene.compare.map(replay)) : [await replay(scene.replay)];
-  if (SCENES[S.sceneIndex] !== scene) return;
+  if (!current() || SCENES[S.sceneIndex] !== scene) return;
   setSplit(scene.compare ? scene.compare : null);
   load(replays);
   player.seek(scene.from);
@@ -523,7 +535,9 @@ function fillCompare() {
 }
 
 async function startCompare() {
+  const current = ticket();
   const replays = await Promise.all(S.cmp.map(replay));
+  if (!current()) return;
   setSplit(S.cmp);
   load(replays);
   player.seek(4);
@@ -565,8 +579,10 @@ $("x-run").addEventListener("click", async () => {
     comm_loss: +$("x-pl").value / 100, campus: true, campus_aufls_stage1: $("x-feeder").checked, t_recover: 60, seed: 42 };
   busy(true, "Simulating 6 minutes of grid time…");
   $("x-run").disabled = true;
+  const current = ticket();
   try {
     const r = new Replay(await fetchJSON("/api/replay", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(scenario) }));
+    if (!current()) return;
     setSplit(null);
     load([r]);
     player.seek(4); player.play();
@@ -586,6 +602,7 @@ function renderExploreKpis(t) {
 
 // ---------------------------------------------------------------- routing
 async function route() {
+  const current = ticket();
   const mode = (location.hash || "#story").slice(1);
   S.mode = ["story", "compare", "explore", "results", "methods"].includes(mode) ? mode : "story";
   if (S.mode !== "story" && S.world) S.world.controls.autoRotate = false;
@@ -603,7 +620,7 @@ async function route() {
   if (!S.world) return;
   if (S.mode === "story") showScene(S.sceneIndex);
   if (S.mode === "compare") { fillCompare(); startCompare(); }
-  if (S.mode === "explore") { setSplit(null); load([await replay("hybrid")]); }
+  if (S.mode === "explore") { const r = await replay("hybrid"); if (current()) { setSplit(null); load([r]); } }
 }
 window.addEventListener("hashchange", route);
 window.addEventListener("resize", () => layoutOverlays());

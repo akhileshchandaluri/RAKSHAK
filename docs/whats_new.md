@@ -46,7 +46,9 @@ Its control rule switched appliances off in proportion to how far frequency had 
 - **Calibration:** one usage factor reproduces RVCE's real April 2024 electricity bill. The old benchmark-based estimate was about three times too high.
 - **Visibility:** green means a building is supplied, amber that flexible appliances are paused, red that its grid supply is cut (violet windows: essential circuits on UPS/generator). Only RVCE's buildings are coloured; buildings outside the campus (including the simulated neighbourhood homes) are grey. A campus power bar, a **Buildings** directory and a per-building equipment table show live status.
 - **Whole-campus feeder:** RVCE is one 11 kV feeder, so when AUFLS stage 1 operates the whole campus loses the grid together; essentials stay on the generators.
-- **Protection:** the Medical Centre is protected and never loses power. Smart boards, servers, network, lifts and pumps are always supplied.
+- **Protection:** the Medical Centre is protected and never loses power. Smart boards, servers, network, lifts, pumps, exit signs, CCTV and research freezers are always supplied.
+- **Unit by unit:** each building's running ACs and geysers are simulated as separate units, each with its own relay setting (edge), pre-armed trigger (hybrid), restart delay and room temperature. A building's card says how many of its units are paused or restarting and lists each unit's setting in the loaded scenario.
+- **Per-building check:** `benchmarks/building_audit.py` replays all six policies at 2–20 % loss and checks every RVCE building frame by frame; [`docs/buildings.md`](buildings.md) tabulates each building's equipment, settings and behaviour.
 - **Validation:** the Rajasthan 2023 and Khavda 2026 events, replayed with the campus included, match the recorded nadirs within 0.003 Hz.
 
 ### 4. Hardware
