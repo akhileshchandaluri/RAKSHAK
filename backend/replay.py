@@ -103,6 +103,8 @@ def build_replay(scenario, inventory=None):
     frames = []
     next_frame = 0.0
     triggers = None
+    low = None          # lowest frequency between frames: a nadir that falls between two frames
+    prev_f = None
     while True:
         if triggers is None and grid.t + 1e-9 >= grid.t_trip - 0.5:
             triggers = _unit_triggers(fleet)
@@ -133,10 +135,16 @@ def build_replay(scenario, inventory=None):
                 **({"x": 1} if grid.collapsed else {}),    # grid collapsed: blackout
                 "ps": round(grid.p_sec, 4),                  # secondary control (AGC) output, pu
             })
+            f_now = round(grid.f, 4)
+            if low and prev_f is not None and low[1] < min(prev_f, f_now) - 0.0005:
+                frames[-1]["m"] = [round(low[0], 2), round(low[1], 4)]   # [t, f] of a dip between frames
+            low, prev_f = None, f_now
             next_frame += FRAME_DT
         if sim.complete:
             break
         sim.step(measure_nilm=False)
+        if not grid.collapsed and (low is None or grid.f < low[1]):
+            low = (grid.t, grid.f)
     snapshot = sim.snapshot()
     index = []
     for b in fleet.macro_fleet:

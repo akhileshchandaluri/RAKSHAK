@@ -42,7 +42,7 @@ export function renderDecision(host, titleEl, d, replay, campus) {
       ${step(6, "What it avoided", `<p>${esc(d.counterfactual)}</p>`)}`;
     const c = { pred: css("--predict"), open: css("--open"), cur: css("--curtailed"), faint: css("--faint") };
     const sx = (arr) => arr.map((f, i) => [d.t + i * d.traj_step_s, f]);
-    const actual = replay.frames.filter((f) => f.t >= d.t && f.t <= d.t + 20).map((f) => [f.t, f.f]);
+    const actual = replay.trace(d.t, d.t + 20);
     lineChart(host.querySelector("#ex-chart"), {
       series: [
         { points: sx(d.traj_without), color: c.open, label: "Predicted, no action", dash: "5 4" },

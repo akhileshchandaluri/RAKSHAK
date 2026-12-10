@@ -56,9 +56,10 @@ function load(replays) {
   const main = replays[0];
   $("tl-scrub").max = main.duration;
   const c = { pred: css("--accent"), open: css("--open") };
-  sparkline($("tl-spark"), main.frames.map((f) => [f.t, f.f]), {
-    x0: 0, x1: main.duration, y0: Math.min(49.3, ...main.frames.map((f) => f.f)) - 0.02,
-    y1: Math.max(50.1, ...main.frames.map((f) => f.f)) + 0.02, color: c.pred,
+  const trace = main.trace();
+  sparkline($("tl-spark"), trace, {
+    x0: 0, x1: main.duration, y0: Math.min(49.3, ...trace.map((p) => p[1])) - 0.02,
+    y1: Math.max(50.1, ...trace.map((p) => p[1])) + 0.02, color: c.pred,
     refs: [{ y: 49.4, color: c.open }] });
   // Merge decisions that would sit on top of each other into one marker.
   const groups = [];
@@ -540,8 +541,8 @@ function renderCompare(t) {
     $("cmp-kpis").innerHTML = `<div class="h"></div><div class="h v">${esc(PRESET_LABEL[S.cmp[0]])}</div><div class="h v">${esc(PRESET_LABEL[S.cmp[1]])}</div>` +
       rows.map(([k, x, y, lower]) => `<div>${k}</div><div class="v ${cls(x, y, lower)}">${x}</div><div class="v ${cls(y, x, lower)}">${y}</div>`).join("");
     lineChart($("cmp-chart"), { height: 190, xLabel: "s", yLabel: "Hz", x0: 0, x1: Math.min(90, a.duration), cursor: t,
-      series: [{ points: a.frames.filter((f) => f.t <= 90).map((f) => [f.t, f.f]), color: css("--faint"), label: "Left" },
-               { points: b.frames.filter((f) => f.t <= 90).map((f) => [f.t, f.f]), color: css("--accent"), label: "Right" }],
+      series: [{ points: a.trace(0, 90), color: css("--faint"), label: "Left" },
+               { points: b.trace(0, 90), color: css("--accent"), label: "Right" }],
       refs: [{ y: 49.4, label: "AUFLS", color: css("--open") }] });
   } else {
     $("story-kpis").innerHTML = kpiHtml([

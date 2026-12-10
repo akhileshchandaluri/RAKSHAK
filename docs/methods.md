@@ -85,6 +85,7 @@ The implied intensity is about 35 kWh/m²/yr, a third of the BEE institute bench
   - under AUFLS alone, the whole RVCE feeder trips: all non-protected buildings lose grid supply and keep only their essential circuits on the generators;
   - under NP-MRD and the hybrid, no campus block loses supply;
   - the Medical Centre supplied in every case.
+- **Every building, every frame** (`python -B benchmarks/building_audit.py`, table in `docs/buildings.md`): for six policies at five loss sizes, each RVCE building is amber only while one of its units is paused, draws only its essential circuits when cut, and is never more paused than it has units; tenants are never paused, the Medical Centre is never interrupted, and an edge unit trips only if frequency reached its setting.
 
 ## Frequency thresholds and recovery
 

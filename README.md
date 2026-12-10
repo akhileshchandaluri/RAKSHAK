@@ -108,6 +108,7 @@ Documented facts in `data/rvce/facts.json`, each with its source URL:
 - **Energy:** one usage factor (0.228) makes the inventory reproduce RVCE's April 2024 BESCOM bill (432 kW average with solar, sub-metered tenants removed).
 - **Essential supply:** smart boards, projectors, servers, network, lifts, water pumps, exit signs, CCTV, research freezers and the Medical Centre are on the UPS/generator-backed circuit (92 kW connected against 980 kVA of generators). The Medical Centre is never cut. RVCE is modelled as one 11 kV feeder on AUFLS stage 1, so a stage-1 trip takes the whole campus off grid together.
 - **Validation:** `python -B benchmarks/validate_twin.py` checks the counts, the generator margin and the bill, and replays the Rajasthan 2023 and Khavda 2026 events with the campus included (nadirs within 0.003 Hz of the records).
+- **Every building:** `python -B benchmarks/building_audit.py` replays every policy at 2–20 % loss and checks each RVCE building frame by frame (colour against paused units, cut load, protected Medical Centre, tenants never paused, relay settings reached). It writes [`docs/buildings.md`](docs/buildings.md): each building's equipment, flexible units, unit settings and behaviour per scenario.
 - **Solar:** the 500 kW rooftop PV is placed on the eight buildings named in the BESCOM commissioning report, shared by roof area.
 
 The OSM outline covers the whole RV educational campus (about 49 acres, including RV University and other RV institutions). RVCE's own documents give 16.85 acres; each building carries its institution.

@@ -76,7 +76,7 @@ export class Replay {
     affected = hit.size;
     const stages = new Set(this.data.decisions.filter((d) => d.kind === "aufls" && d.t <= t).map((d) => d.stage)).size;
     let fmin = 50;
-    for (let i = 0; i <= this.frameIndex(t); i++) fmin = Math.min(fmin, this.frames[i].f);
+    for (let i = 0; i <= this.frameIndex(t); i++) fmin = Math.min(fmin, this.frames[i].f, this.frames[i].m?.[1] ?? 50);
     const campus = this.campusLive ??= this.data.buildings.filter((b) => b.campus_id != null && !b.no_load);
     const campusCut = campus.filter((b) => state[b.i] === 2 || state[b.i] === 3).length;
     const campusCutPeak = this.campusOffPeak[this.frameIndex(t)];   // most campus buildings off grid so far
@@ -84,6 +84,17 @@ export class Replay {
   }
 
   decisionsUpTo(t) { return this.data.decisions.filter((d) => d.t <= t); }
+
+  /** Frequency trace [t, f] up to tMax, including any dip that fell between two frames. */
+  trace(tMin = 0, tMax = Infinity) {
+    const pts = [];
+    for (const f of this.frames) {
+      if (f.t < tMin || f.t > tMax) continue;
+      if (f.m && f.m[0] >= tMin) pts.push(f.m);
+      pts.push([f.t, f.f]);
+    }
+    return pts;
+  }
 }
 
 export class Player {
