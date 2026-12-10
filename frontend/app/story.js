@@ -18,7 +18,7 @@ export const SCENES = [
       with 2,499 desktops, the data centre, 140 Wi-Fi points and 9 lifts (NAAC report), plus lights, fans, ACs and geysers.
       Every rating has a source. One usage factor reproduces RVCE's April 2024 electricity bill (432 kW average).</p>
       <p><strong>Green</strong> means a building is supplied, <strong>amber</strong> that some of its appliances are paused,
-      <strong>red</strong> that its grid supply is cut; grey buildings are outside the simulation. Every building has essential equipment that must always run (exit signs,
+      <strong>red</strong> that its grid supply is cut. Only RVCE's buildings are coloured; grey buildings are outside the campus (the neighbourhood's homes are simulated and counted, but not coloured). Every building has essential equipment that must always run (exit signs,
       CCTV, smart boards, servers, lifts, pumps, research freezers) and the <strong>Medical Centre</strong> (red cross) is
       fully protected. Open <strong>Buildings</strong> to inspect any of them.</p>`,
   },

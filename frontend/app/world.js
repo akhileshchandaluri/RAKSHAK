@@ -78,19 +78,16 @@ function noiseTexture(base, spread, repeat, size = 256) {
 // State colour glow so the green / amber / red stays readable at night. With vertex colours
 // (merged homes) the colour comes from each building's vertices and window light is switched
 // off for red (cut) buildings; otherwise it comes from a per-material uniform (campus buildings).
-function stateGlow(material, { vertex = false, windows = false } = {}) {
+function stateGlow(material) {
   material.userData.glow = { value: 0 };
   material.userData.glowColor = { value: new THREE.Color(1, 1, 1) };
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uGlow = material.userData.glow;
     shader.uniforms.uGlowColor = material.userData.glowColor;
-    const body = vertex
-      ? `#ifdef USE_COLOR\n${windows ? " totalEmissiveRadiance *= smoothstep(0.3, 0.9, vColor.g);\n" : ""} totalEmissiveRadiance += vColor * uGlow;\n#endif`
-      : " totalEmissiveRadiance += uGlowColor * uGlow;";
     shader.fragmentShader = "uniform float uGlow;\nuniform vec3 uGlowColor;\n" + shader.fragmentShader.replace(
-      "#include <emissivemap_fragment>", `#include <emissivemap_fragment>\n${body}`);
+      "#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n totalEmissiveRadiance += uGlowColor * uGlow;");
   };
-  material.customProgramCacheKey = () => `stateGlow-${vertex}-${windows}`;
+  material.customProgramCacheKey = () => "stateGlow";
   return material;
 }
 
@@ -318,8 +315,8 @@ export class World {
         contextWalls.push(walls); contextRoofs.push(roof);
       }
     }
-    // Context buildings are outside the simulation: plain grey massing with no window lights,
-    // so they are never mistaken for supplied (green) or cut (red) buildings.
+    // Buildings outside RVCE (unsimulated context and the simulated neighbourhood homes) are plain
+    // grey massing with no window lights: only campus buildings show supplied / paused / cut.
     const ctxFacade = new THREE.MeshStandardMaterial({ color: 0x9a9ea4, roughness: 0.95, emissive: 0x585c62, emissiveIntensity: 0 });
     const ctxRoof = new THREE.MeshStandardMaterial({ color: 0x8a8e94, roughness: 0.95, emissive: 0x585c62, emissiveIntensity: 0 });
     this.ctxRoof = ctxRoof;
@@ -329,57 +326,23 @@ export class World {
       this.modelLayer.add(m);
     }
     this.ctxFacade = ctxFacade;
-    // Households: merged, coloured per building through a vertex colour attribute
+    // Households: merged, neutral like the context; the ranges let a click open the home's card.
     const buildMerged = (items, material) => {
       let offset = 0;
       const ranges = [];
       for (const it of items) { ranges.push({ i: it.i, b: it.b, start: offset, count: it.geo.attributes.position.count }); offset += it.geo.attributes.position.count; }
       const geo = mergeGeometries(items.map((it) => it.geo));
-      const colors = new Float32Array(offset * 3);
-      const c0 = material === this.hhFacade ? WALL_TINT[0] : ROOF_TINT[0];
-      for (let v = 0; v < offset; v++) colors.set([c0.r, c0.g, c0.b], v * 3);
-      geo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
-      material.vertexColors = true;
       const mesh = new THREE.Mesh(geo, material);
       mesh.castShadow = mesh.receiveShadow = true;
       mesh.userData = { kind: "households", ranges };
       this.modelLayer.add(mesh);
       return { mesh, ranges };
     };
-    this.hhFacade = stateGlow(facadeFor(0xffffff), { vertex: true, windows: true });
-    this.hhRoofMat = stateGlow(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 }), { vertex: true });
-    this.hhWalls = buildMerged(householdWalls, this.hhFacade);
-    this.hhRoofs = buildMerged(householdRoofs, this.hhRoofMat);
-    this.hhIndex = new Map();
-    this.hhWalls.ranges.forEach((r, k) => this.hhIndex.set(r.i, { walls: r, roof: this.hhRoofs.ranges[k] }));
-    // Photorealistic view: the same homes as translucent coloured volumes over the photogrammetry.
-    const hhOverlayMat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.45,
-      depthWrite: false, depthTest: false });
-    this.hhOverlay = new THREE.Group();
-    this.hhOverlay.add(new THREE.Mesh(this.hhWalls.mesh.geometry, hhOverlayMat), new THREE.Mesh(this.hhRoofs.mesh.geometry, hhOverlayMat));
-    this.hhOverlay.renderOrder = 9;
-    this.hhOverlay.children.forEach((m) => { m.renderOrder = 9; });
-    this.hhOverlay.visible = false;
-    this.scene.add(this.hhOverlay);
+    this.hhWalls = buildMerged(householdWalls, ctxFacade);
+    this.hhRoofs = buildMerged(householdRoofs, ctxRoof);
 
     this.buildTrees();
     this.buildStreetlights();
-    // Household state markers for the photorealistic view: a coloured column per home.
-    const hh = [...this.hhIndex.entries()];
-    const column = new THREE.CylinderGeometry(4, 4, 1, 16, 1, true);
-    column.translate(0, 0.5, 0);
-    this.hhMarkers = new THREE.InstancedMesh(column, new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.75,
-      depthWrite: false, side: THREE.DoubleSide }), hh.length);
-    this.hhMarkerIndex = new Map();
-    const m4 = new THREE.Matrix4();
-    hh.forEach(([i, entry], k) => {
-      const [x, y] = entry.walls.b.centroid;
-      this.hhMarkerIndex.set(i, { k, x, y, h: entry.walls.b.height_m });
-      this.hhMarkers.setMatrixAt(k, m4.makeScale(0, 0, 0));
-      this.hhMarkers.setColorAt(k, new THREE.Color(0xffa21f));
-    });
-    this.hhMarkers.visible = false;
-    this.scene.add(this.hhMarkers);
   }
 
   buildViaduct() {
@@ -597,8 +560,6 @@ export class World {
     if (this.imageryUnder) this.imageryUnder.visible = !!photo;
     this.sky.visible = true;
     for (const mesh of this.campusMeshes.values()) this.styleCampus(mesh);
-    this.hhMarkers.visible = !!photo;
-    this.hhOverlay.visible = !!photo;
   }
 
   // In the photorealistic view campus buildings become translucent state overlays in the same
@@ -683,9 +644,6 @@ export class World {
   applyNight() {
     const lit = 1.6 * this.night;
     const g = this.stateGlowLevel();
-    this.hhFacade.emissiveIntensity = lit;
-    this.hhFacade.userData.glow.value = g.wall;
-    this.hhRoofMat.userData.glow.value = g.roof;
     this.ctxFacade.emissiveIntensity = this.ctxRoof.emissiveIntensity = 0.25 * this.night;   // neutral, no window lights
     // Supplied buildings show lit windows even by day (so power is visible); a cut building's
     // windows are dark; on backup only the essential circuits glow, in violet.
@@ -708,27 +666,6 @@ export class World {
     if (!this.fleetToCampus.size || this.indexFor !== replay) {
       this.fleetToCampus = new Map(replay.data.buildings.filter((b) => b.campus_id != null).map((b) => [b.i, b.campus_id]));
       this.indexFor = replay;
-    }
-    const colorWalls = this.hhWalls.mesh.geometry.attributes.color;
-    const colorRoofs = this.hhRoofs.mesh.geometry.attributes.color;
-    for (const [i, entry] of this.hhIndex) {
-      const wall = WALL_TINT[state[i]] || WALL_TINT[0], roof = ROOF_TINT[state[i]] || ROOF_TINT[0];
-      for (const [r, attr, tint] of [[entry.walls, colorWalls, wall], [entry.roof, colorRoofs, roof]]) {
-        for (let v = r.start; v < r.start + r.count; v++) attr.setXYZ(v, tint.r, tint.g, tint.b);
-      }
-    }
-    colorWalls.needsUpdate = colorRoofs.needsUpdate = true;
-    if (this.hhMarkers) {
-      const m4 = new THREE.Matrix4(), c = new THREE.Color();
-      for (const [i, mk] of this.hhMarkerIndex) {
-        const st = state[i];
-        const on = st === 1 || st === 2;
-        m4.makeScale(on ? 1 : 0, on ? mk.h + 14 : 0, on ? 1 : 0).setPosition(mk.x, 0, -mk.y);
-        this.hhMarkers.setMatrixAt(mk.k, m4);
-        this.hhMarkers.setColorAt(mk.k, c.set(st === 2 ? 0xff3b30 : 0xffa21f));
-      }
-      this.hhMarkers.instanceMatrix.needsUpdate = true;
-      if (this.hhMarkers.instanceColor) this.hhMarkers.instanceColor.needsUpdate = true;
     }
     let loaded = 0, cut = 0;
     for (const [i, id] of this.fleetToCampus) {

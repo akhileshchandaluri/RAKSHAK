@@ -229,7 +229,7 @@ function renderGridAlert(r, frame, split) {
   } else if (mode === "none" && frame.f < 49.4) {
     msg = `<b>No protection is acting.</b> Nothing disconnects any load, so every building stays supplied, but frequency is
       ${frame.f.toFixed(2)} Hz: below the 49.4 Hz AUFLS setting and outside the normal 49.90–50.05 Hz band. Generators ride
-      through down to 47.5 Hz; a larger loss collapses the grid and every building loses power (red).`;
+      through down to 47.5 Hz; a larger loss collapses the grid and every campus building loses power (red).`;
   } else if (frame.f > 50.05 && !split) {
     msg = `<b>Frequency above the normal band (50.05 Hz).</b> More load is switched off than the shortfall requires.`;
   } else if (!split && mode !== "none") {
@@ -239,7 +239,7 @@ function renderGridAlert(r, frame, split) {
     const tRec = r.data.scenario.t_recover ?? 60;
     if (cut && player.t < tRec) {
       info = true;
-      msg = `<b>AUFLS opened feeders.</b> Everyone on them is cut (red) and stays cut until reserves arrive (${tRec.toFixed(0)} s);
+      msg = `<b>AUFLS opened feeders.</b> Everyone on them is cut (RVCE's buildings turn red) and stays cut until reserves arrive (${tRec.toFixed(0)} s);
         only essential circuits run on UPS / generators.`;
     } else if (cut) {
       info = true;
@@ -489,7 +489,7 @@ function renderCompare(t) {
   if (S.mode !== "compare" && !(S.mode === "story" && SCENES[S.sceneIndex].compare)) return;
   const [a, b] = S.current;
   const ca = a.countersAt(t), cb = b.countersAt(t);
-  const rows = [["Customers affected", ca.affected, cb.affected, true], ["Buildings off grid now", ca.cut, cb.cut, true],
+  const rows = [["Customers affected (area)", ca.affected, cb.affected, true], ["Buildings off grid now (area)", ca.cut, cb.cut, true],
     ["AUFLS stages", ca.stages, cb.stages, true], ["Lowest frequency (Hz)", ca.fmin.toFixed(3), cb.fmin.toFixed(3), false]];
   const cls = (x, y, lower) => (+x === +y ? "" : (lower ? +x < +y : +x > +y) ? "better" : "worse");
   if (S.mode === "compare") {
@@ -534,8 +534,8 @@ function renderExploreKpis(t) {
   const r = S.current[0];
   if (!r) return;
   const c = r.countersAt(t), m = r.data.metrics;
-  $("x-kpis").innerHTML = [["Lowest frequency", r.frames.some((f) => f.x && f.t <= t) ? "Blackout (47.5 Hz)" : `${c.fmin.toFixed(3)} Hz`], ["AUFLS stages", c.stages], ["Customers affected", c.affected],
-    ["Buildings off grid now", c.cut], ["Appliances paused now", c.paused], ["Critical energy lost (run)", `${m.critical_energy_not_served_wh.toFixed(2)} Wh`],
+  $("x-kpis").innerHTML = [["Lowest frequency", r.frames.some((f) => f.x && f.t <= t) ? "Blackout (47.5 Hz)" : `${c.fmin.toFixed(3)} Hz`], ["AUFLS stages", c.stages], ["Customers affected (area)", c.affected],
+    ["Buildings off grid now (area)", c.cut], ["Appliances paused now (area)", c.paused], ["Critical energy lost (run)", `${m.critical_energy_not_served_wh.toFixed(2)} Wh`],
     ["Deferred energy (run)", `${(m.total_unserved_wh / 1000).toFixed(2)} kWh`]].map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("");
 }
 
