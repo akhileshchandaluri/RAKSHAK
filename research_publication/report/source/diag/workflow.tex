@@ -1,0 +1,50 @@
+\input{pre}
+\begin{document}
+\begin{tikzpicture}[font=\small, >=Stealth,
+  head/.style={font=\small\bfseries, text=black, anchor=west},
+  box/.style={draw=inkgrey, rounded corners=2pt, align=left, text width=3.7cm, inner sep=5pt, minimum height=1.32cm, fill=white, font=\footnotesize, execute at begin node={\hyphenpenalty=10000\exhyphenpenalty=10000\rightskip=0pt plus 3em}},
+  keyb/.style={box, draw=accent, line width=0.8pt},
+  num/.style={circle, fill=accent, text=white, font=\footnotesize\bfseries, inner sep=1.5pt, minimum size=0.5cm},
+  arr/.style={->, draw=inkgrey, line width=0.6pt}]
+\def\gap{4.35}
+% column heads
+\foreach \i/\t in {0/Gather, 1/Model, 2/Control, 3/Evaluate, 4/Show}{
+  \node[num] (n\i) at (\i*\gap, 0) {\the\numexpr\i+1\relax};
+  \node[head, right=2pt of n\i] {\t};
+}
+% column 1
+\node[box, below=0.45cm of n0.south west, anchor=north west] (g1) {Indian AUFLS settings and relief quantum (NPC, RPC minutes)};
+\node[box, below=0.25cm of g1] (g2) {Reported grid events: Rajasthan 2023, Khavda 2026 (loss, nadir)};
+\node[box, below=0.25cm of g2] (g3) {RVCE campus: buildings, NAAC counts, datasheets, electricity bill};
+\node[box, below=0.25cm of g3] (g4) {Literature: UFLS, demand response, HIL testbed of Oyefeso et al.};
+% column 2
+\node[box, below=0.45cm of n1.south west, anchor=north west] (m1) {System frequency response model with dead band and reserve limits};
+\node[keyb, below=0.25cm of m1] (m2) {Leave-one-event-out calibration of the governor gain $K_m$};
+\node[box, below=0.25cm of m2] (m3) {500-building area: homes, clinics, pumps; appliance ownership and use};
+\node[box, below=0.25cm of m3] (m4) {Appliance physics: lockout, start surge, room and tank temperature};
+% column 3
+\node[keyb, below=0.45cm of n2.south west, anchor=north west] (c1) {NP-MRD: deficit estimate, nadir prediction, minimum relief};
+\node[keyb, below=0.25cm of c1] (c2) {Customer-first covering knapsack (MILP, HiGHS)};
+\node[keyb, draw=accent2, below=0.25cm of c2] (c3) {Hybrid: nested pre-armed sets with local RoCoF triggers};
+\node[box, below=0.25cm of c3] (c4) {Baselines: AUFLS only, threshold heuristic, edge relays};
+% column 4
+\node[box, below=0.45cm of n3.south west, anchor=north west] (e1) {E1--E5: 1,870 paired runs on the 500-building area};
+\node[box, below=0.25cm of e1] (e2) {E6: IEEE 39-bus system in ANDES, full machine dynamics};
+\node[box, below=0.25cm of e2] (e3) {E7: delays and packet loss of the HIL air-conditioner testbed};
+\node[box, below=0.25cm of e3] (e4) {Unit tests, event replays, campus meter check};
+% column 5
+\node[box, below=0.45cm of n4.south west, anchor=north west] (s1) {Browser digital twin of the RVCE campus (67 buildings)};
+\node[box, below=0.25cm of s1] (s2) {Story, compare, explore and results views with each decision's reason};
+\node[box, below=0.25cm of s2] (s3) {IEEE journal manuscript};
+\node[box, below=0.25cm of s3] (s4) {Open-source simulator, scripts and result files};
+% arrows between columns (between top boxes)
+\foreach \a/\b in {g1/m1, m2/c1, c4/e1, e1/s1}{}
+\draw[arr] ($(g1.east)!0.5!(g4.east)$) -- ($(m1.west)!0.5!(m4.west)$);
+\draw[arr] ($(m1.east)!0.5!(m4.east)$) -- ($(c1.west)!0.5!(c4.west)$);
+\draw[arr] ($(c1.east)!0.5!(c4.east)$) -- ($(e1.west)!0.5!(e4.west)$);
+\draw[arr] ($(e1.east)!0.5!(e4.east)$) -- ($(s1.west)!0.5!(s4.west)$);
+% feedback loop
+\draw[arr, dashed] (e4.south) -- ++(0,-0.5) -| (c4.south);
+\node[font=\footnotesize, text=inkgrey, anchor=north] at ($(c4.south)!0.5!(e4.south)+(0,-0.6)$) {findings fed back into the controller design (the network result led to pre-arming)};
+\end{tikzpicture}
+\end{document}
