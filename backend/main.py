@@ -1,12 +1,15 @@
 """FastAPI endpoints for the original Rakshak command center."""
 
 import asyncio
+import hashlib
+import json
 import os
 import secrets
 from contextlib import suppress
 from pathlib import Path
 
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect, Header, HTTPException
+from fastapi import FastAPI, WebSocket, WebSocketDisconnect, Header, HTTPException, Request
+from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -309,7 +312,47 @@ async def websocket_telemetry(websocket: WebSocket):
                 hil_lock.release()
 
 
-app.mount("/", StaticFiles(directory=Path(__file__).resolve().parent.parent / "frontend", html=True), name="frontend")
+FRONTEND = Path(__file__).resolve().parent.parent / "frontend"
+
+
+def frontend_version():
+    """Hash of the app's code and styles: changes whenever any of them changes (e.g. after git pull)."""
+    digest = hashlib.sha256()
+    for path in sorted((FRONTEND / "app").iterdir()):
+        if path.is_file():
+            digest.update(path.name.encode())
+            digest.update(path.read_bytes())
+    return digest.hexdigest()[:10]
+
+
+@app.get("/", include_in_schema=False)
+@app.get("/index.html", include_in_schema=False)
+def index():
+    """The page, with every app file's URL carrying the current version.
+
+    Without this a browser can pair a freshly fetched page with JavaScript and CSS it cached on an
+    earlier visit (old colours, old building cards). The import map sends the app's own
+    relative imports (./world.js, ...) to the versioned URLs too.
+    """
+    v = frontend_version()
+    html = (FRONTEND / "index.html").read_text(encoding="utf-8")
+    modules = {f"./app/{p.name}": f"./app/{p.name}?v={v}" for p in sorted((FRONTEND / "app").glob("*.js"))}
+    html = html.replace('href="app/style.css"', f'href="app/style.css?v={v}"', 1)
+    html = html.replace('src="app/main.js"', f'src="app/main.js?v={v}"', 1)
+    html = html.replace('"imports": {', '"imports": {' + json.dumps(modules)[1:-1] + ", ", 1)
+    return HTMLResponse(html, headers={"Cache-Control": "no-cache"})
+
+
+@app.middleware("http")
+async def revalidate_static(request: Request, call_next):
+    """Static files: the browser checks with the server before reusing a cached copy (cheap 304)."""
+    response = await call_next(request)
+    if not request.url.path.startswith("/api/") and "cache-control" not in response.headers:
+        response.headers["Cache-Control"] = "no-cache"
+    return response
+
+
+app.mount("/", StaticFiles(directory=FRONTEND, html=True), name="frontend")
 
 
 if __name__ == "__main__":

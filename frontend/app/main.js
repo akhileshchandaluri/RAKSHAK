@@ -194,6 +194,11 @@ function layoutOverlays() {
   tools.style.maxWidth = `${Math.max(240, stage.width - left - credits - 28)}px`;
 }
 
+// Re-centre the banner and power bar whenever the building card or the decision explainer opens or
+// closes, so neither is ever drawn underneath them (including while the replay is paused).
+const sideObserver = new MutationObserver(() => layoutOverlays());
+for (const id of ["building-card", "explainer"]) sideObserver.observe($(id), { attributes: true, attributeFilter: ["hidden"] });
+
 // ---------------------------------------------------------------- building card
 function selectBuilding(hit) {
   S.directoryOpen = false;
@@ -237,8 +242,10 @@ function itemStatus(item, s, essentialBuilding, n) {
 function responseHtml(r, b, n) {
   const sc = r.data.scenario, rules = r.data.rules || {}, units = n.units;
   const stage1 = (r.data.aufls_stages_hz || [49.4])[0];
-  const feeder = b.essential_building ? "It is on a protected supply that AUFLS never opens."
-    : sc.campus_aufls_stage1 ? `It is on RVCE's 11 kV feeder, which the AUFLS relay opens at ${stage1} Hz (stage 1); its essential circuits (${fmtKw(n.meta?.essential_kw ?? b.essential_kw)} running) then stay on UPS/DG.`
+  const ess = fmtKw(n.meta?.essential_kw ?? b.essential_kw);
+  const feeder = b.essential_building ? "It is on a protected supply that AUFLS never opens; if the grid collapses it runs on UPS/DG."
+    : sc.mode === "none" ? `With no protection, no relay opens RVCE's feeder; the building loses grid supply only if frequency reaches 47.5 Hz and the grid collapses. Its essential circuits (${ess} running) then stay on UPS/DG.`
+    : sc.campus_aufls_stage1 ? `It is on RVCE's 11 kV feeder, which the AUFLS relay opens at ${stage1} Hz (stage 1); its essential circuits (${ess} running) then stay on UPS/DG.`
     : "RVCE's feeder is not on an AUFLS stage in this run.";
   const kind = (u) => (u.type === "ac" ? "AC" : u.type === "heater" ? "geyser" : u.type);
   const installed = (b.inventory || []).filter((it) => it.flexible).reduce((a, it) => a + it.count, 0);
