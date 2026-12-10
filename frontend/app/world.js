@@ -662,11 +662,18 @@ export class World {
     this.renderer.toneMappingExposure = 0.55 + 0.4 * day;
     this.stars.material.opacity = this.night;
     this.scene.fog.color.setHSL(0.6, 0.25, 0.08 + 0.72 * day);
-    this.glowMat.opacity = 0.65 * this.night;
-    this.lampMat.emissiveIntensity = 3 * this.night;
+    this.applyLamps();
     this.sunInfo = sp;
     this.applyNight();
     return sp;
+  }
+
+  /** Campus street lights are on RVCE's own feeder: lit at night only while the campus has supply
+   *  (dark when AUFLS opens the feeder or the grid collapses). */
+  applyLamps() {
+    const on = this.night * (this.campusSupplied === false ? 0 : 1);
+    this.glowMat.opacity = 0.65 * on;
+    this.lampMat.emissiveIntensity = 3 * on;
   }
 
   /** Glow of the state colour on walls and roofs: a little by day, more at night so green,
@@ -723,11 +730,13 @@ export class World {
       this.hhMarkers.instanceMatrix.needsUpdate = true;
       if (this.hhMarkers.instanceColor) this.hhMarkers.instanceColor.needsUpdate = true;
     }
+    let loaded = 0, cut = 0;
     for (const [i, id] of this.fleetToCampus) {
       const mesh = this.campusMeshes.get(id);
       if (!mesh) continue;
       const s = mesh.userData.noLoad ? 0 : state[i];   // construction sites and canopies have no load
       mesh.userData.state = s;
+      if (!mesh.userData.noLoad) { loaded++; if (s >= 2) cut++; }
       const [roof, facade] = mesh.userData.solid || mesh.material;   // overlay replaces it in photoreal
       if (mesh.userData.noLoad) {
         facade.color.set(0x9a9ea4); roof.color.set(this.selected === id ? 0x8fb4ff : 0x8a8e94);
@@ -742,6 +751,8 @@ export class World {
       roof.emissive.copy(roof.color);
       this.styleCampus(mesh);
     }
+    this.campusSupplied = !(loaded && cut > loaded / 2);
+    this.applyLamps();
     this.applyNight();
   }
 
