@@ -71,7 +71,7 @@ This file lists every model in Rakshak v2, the source it comes from, and what is
 - rooftop solar used on campus 51,680 kWh;
 - contract demand 740 kVA, recorded maximum demand 566 kVA.
 
-The campus consumed 311,250 kWh, a 432 kW average. One usage factor u = 0.233 (the average fraction of installed equipment running) makes the inventory reproduce it. It is one parameter fitted to one month, so it is a calibration, not a validation.
+The campus consumed 311,250 kWh, a 432 kW average. One usage factor u = 0.228 (the average fraction of installed equipment running; servers, network, fridges, exit signs, CCTV and research freezers run all the time) makes the inventory reproduce it. It is one parameter fitted to one month, so it is a calibration, not a validation.
 
 The implied intensity is about 35 kWh/m²/yr, a third of the BEE institute benchmark that the earlier version used. We assume the hostels are on the same HT connection.
 

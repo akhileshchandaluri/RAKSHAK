@@ -30,7 +30,9 @@ EQUIPMENT = json.loads((ROOT / "data" / "rvce" / "equipment.json").read_text())
 ITEMS = EQUIPMENT["items"]
 DENS = EQUIPMENT["declared_densities"]
 LIGHT = EQUIPMENT["lighting"]
-ALWAYS_ON = {"server", "hpc", "wifi_ap", "vaccine_fridge", "fridge", "patient_monitor"}
+# Equipment that runs around the clock: the usage factor does not apply to it.
+ALWAYS_ON = {"server", "hpc", "wifi_ap", "vaccine_fridge", "fridge", "patient_monitor",
+             "exit_sign", "cctv_camera", "ult_freezer"}
 COMPUTING = re.compile(r"comput|\bcs\b|cs lab|aiml|information|lab", re.I)
 
 

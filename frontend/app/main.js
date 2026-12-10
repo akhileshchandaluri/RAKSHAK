@@ -226,7 +226,7 @@ function responseHtml(r, b, n) {
   const sc = r.data.scenario, rules = r.data.rules || {}, units = n.units;
   const stage1 = (r.data.aufls_stages_hz || [49.4])[0];
   const feeder = b.essential_building ? "It is on a protected supply that AUFLS never opens."
-    : sc.campus_aufls_stage1 ? `It is on RVCE's 11 kV feeder, which the AUFLS relay opens at ${stage1} Hz (stage 1); essential circuits (${fmtKw(b.essential_kw)}) then run on UPS/DG.`
+    : sc.campus_aufls_stage1 ? `It is on RVCE's 11 kV feeder, which the AUFLS relay opens at ${stage1} Hz (stage 1); its essential circuits (${fmtKw(n.meta?.essential_kw ?? b.essential_kw)} running) then stay on UPS/DG.`
     : "RVCE's feeder is not on an AUFLS stage in this run.";
   const kind = (u) => (u.type === "ac" ? "AC" : u.type === "heater" ? "geyser" : u.type);
   const installed = (b.inventory || []).filter((it) => it.flexible).reduce((a, it) => a + it.count, 0);
