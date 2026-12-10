@@ -1,4 +1,12 @@
-% Entries marked VERIFY need page numbers / exact titles checked before submission.
+% Bibliography for the Rakshak paper. Every entry below was checked against
+% a publisher record, an arXiv listing or the issuing body's own website.
+
+% ---------------------------------------------------------------- textbooks, SFR
+@book{kundur1994,
+  author    = {P. Kundur},
+  title     = {Power System Stability and Control},
+  publisher = {McGraw-Hill}, address = {New York}, year = {1994}
+}
 
 @article{anderson1990,
   author  = {P. M. Anderson and M. Mirheydar},
@@ -14,12 +22,6 @@
   volume  = {11}, number = {3}, pages = {1166--1179}, year = {1996}
 }
 
-@book{kundur1994,
-  author    = {P. Kundur},
-  title     = {Power System Stability and Control},
-  publisher = {McGraw-Hill}, address = {New York}, year = {1994}
-}
-
 @article{inoue1997,
   author  = {T. Inoue and H. Taniguchi and Y. Ikeguchi and K. Yoshida},
   title   = {Estimation of power system inertia constant and capacity of spinning-reserve support generators using measured frequency transients},
@@ -27,6 +29,92 @@
   volume  = {12}, number = {1}, pages = {136--143}, year = {1997}
 }
 
+@article{athay1979,
+  author  = {T. Athay and R. Podmore and S. Virmani},
+  title   = {A practical method for the direct analysis of transient stability},
+  journal = {IEEE Transactions on Power Apparatus and Systems},
+  volume  = {PAS-98}, number = {2}, pages = {573--584}, year = {1979},
+  doi     = {10.1109/TPAS.1979.319407}
+}
+
+@article{cui2021,
+  author  = {H. Cui and F. Li and K. Tomsovic},
+  title   = {Hybrid symbolic-numeric framework for power system modeling and analysis},
+  journal = {IEEE Transactions on Power Systems},
+  volume  = {36}, number = {2}, pages = {1373--1384}, year = {2021}
+}
+
+@article{huangfu2018,
+  author  = {Q. Huangfu and J. A. J. Hall},
+  title   = {Parallelizing the dual revised simplex method},
+  journal = {Mathematical Programming Computation},
+  volume  = {10}, number = {1}, pages = {119--142}, year = {2018}
+}
+
+% ---------------------------------------------------------------- low inertia
+@inproceedings{milano2018,
+  author    = {F. Milano and F. D{\"o}rfler and G. Hug and D. J. Hill and G. Verbi{\v{c}}},
+  title     = {Foundations and challenges of low-inertia systems},
+  booktitle = {Proc. Power Systems Computation Conference (PSCC)},
+  address   = {Dublin, Ireland}, year = {2018}, pages = {1--25}
+}
+
+@article{ulbig2014,
+  author  = {A. Ulbig and T. S. Borsche and G. Andersson},
+  title   = {Impact of low rotational inertia on power system stability and operation},
+  journal = {IFAC Proceedings Volumes},
+  volume  = {47}, number = {3}, pages = {7290--7297}, year = {2014}
+}
+
+@article{teng2016,
+  author  = {F. Teng and V. Trovato and G. Strbac},
+  title   = {Stochastic scheduling with inertia-dependent fast frequency response requirements},
+  journal = {IEEE Transactions on Power Systems},
+  volume  = {31}, number = {2}, pages = {1557--1566}, year = {2016}
+}
+
+% ---------------------------------------------------------------- UFLS
+@standard{c37117,
+  title        = {{IEEE} Guide for the Application of Protective Relays Used for Abnormal Frequency Load Shedding and Restoration},
+  organization = {IEEE}, number = {IEEE Std C37.117-2007}, year = {2007}
+}
+
+@article{terzija2006,
+  author  = {V. V. Terzija},
+  title   = {Adaptive underfrequency load shedding based on the magnitude of the disturbance estimation},
+  journal = {IEEE Transactions on Power Systems},
+  volume  = {21}, number = {3}, pages = {1260--1266}, year = {2006},
+  doi     = {10.1109/TPWRS.2006.879315}
+}
+
+@article{rudez2011,
+  author  = {U. Rude{\v{z}} and R. Mihalic},
+  title   = {Analysis of underfrequency load shedding using a frequency gradient},
+  journal = {IEEE Transactions on Power Delivery},
+  volume  = {26}, number = {2}, pages = {565--575}, year = {2011},
+  doi     = {10.1109/TPWRD.2009.2036356}
+}
+
+@article{elzawawy2019,
+  author  = {A. Elzawawy and M. Ali and F. Bendary and W. Mansour},
+  title   = {Adaptive under frequency load shedding scheme using genetic algorithm based artificial neural network},
+  journal = {Journal of Electrical and Electronics Engineering},
+  volume  = {12}, number = {2}, pages = {31--36}, year = {2019}
+}
+
+@misc{elsaadany2025,
+  author       = {M. Elsaadany and M. H. Ali and A. Pandey and M. R. Almassalkhi},
+  title        = {{AC}-aware optimization framework for under-frequency load shedding},
+  howpublished = {arXiv:2501.03020 [eess.SY]}, year = {2025}
+}
+
+@misc{xu2023,
+  author       = {B. Xu and V. Paduani and Q. Xiao and L. Song and D. Lubkeman and N. Lu},
+  title        = {Under-frequency load shedding for power reserve management in islanded microgrids},
+  howpublished = {arXiv:2309.01278 [eess.SY]}, year = {2023}
+}
+
+% ---------------------------------------------------------------- demand-side frequency response
 @article{short2007,
   author  = {J. A. Short and D. G. Infield and L. L. Freris},
   title   = {Stabilization of grid frequency through dynamic demand control},
@@ -41,6 +129,14 @@
   volume  = {26}, number = {1}, pages = {411--419}, year = {2011}
 }
 
+@article{samarakoon2012,
+  author  = {K. Samarakoon and J. Ekanayake and N. Jenkins},
+  title   = {Investigation of domestic load control to provide primary frequency response using smart meters},
+  journal = {IEEE Transactions on Smart Grid},
+  volume  = {3}, number = {1}, pages = {282--292}, year = {2012},
+  doi     = {10.1109/TSG.2011.2173219}
+}
+
 @article{zhao2014,
   author  = {C. Zhao and U. Topcu and N. Li and S. Low},
   title   = {Design and stability of load-side primary frequency control in power systems},
@@ -48,11 +144,42 @@
   volume  = {59}, number = {5}, pages = {1177--1189}, year = {2014}
 }
 
-@article{mathieu2013,
-  author  = {J. L. Mathieu and S. Koch and D. S. Callaway},
-  title   = {State estimation and control of electric loads to manage real-time energy imbalance},
-  journal = {IEEE Transactions on Power Systems},
-  volume  = {28}, number = {1}, pages = {430--440}, year = {2013}
+@article{wang2016,
+  author  = {Q. Wang and Y. Tang and F. Li and M. Li and Y. Li and M. Ni},
+  title   = {Coordinated scheme of under-frequency load shedding with intelligent appliances in a cyber physical power system},
+  journal = {Energies}, volume = {9}, number = {8}, pages = {630}, year = {2016},
+  doi     = {10.3390/en9080630}
+}
+
+@techreport{pnnl2014,
+  author      = {K. Kalsi and J. Lian and L. Marinovici and M. Elizondo and W. Zhang and C. Moya},
+  title       = {Loads as a Resource: Frequency Responsive Demand},
+  institution = {Pacific Northwest National Laboratory}, address = {Richland, WA},
+  number      = {PNNL-23764}, year = {2014},
+  doi         = {10.2172/1375378}
+}
+
+@misc{panagi2026,
+  author       = {S. Panagi and F. Kourougianni and A. V. Olympios and C. Spanias and P. Aristidou},
+  title        = {Dynamic and risk-aware procurement of fast frequency response from electric vehicles and heat pumps},
+  howpublished = {arXiv:2611.24026 [eess.SY]}, year = {2026}
+}
+
+% ---------------------------------------------------------------- thermostatic loads and testbeds
+@article{ihara1981,
+  author  = {S. Ihara and F. C. Schweppe},
+  title   = {Physically based modeling of cold load pickup},
+  journal = {IEEE Transactions on Power Apparatus and Systems},
+  volume  = {PAS-100}, number = {9}, pages = {4142--4150}, year = {1981},
+  doi     = {10.1109/TPAS.1981.316965}
+}
+
+@article{callaway2009,
+  author  = {D. S. Callaway},
+  title   = {Tapping the energy storage potential in electric loads to deliver load following and regulation, with application to wind energy},
+  journal = {Energy Conversion and Management},
+  volume  = {50}, number = {5}, pages = {1389--1400}, year = {2009},
+  doi     = {10.1016/j.enconman.2008.12.012}
 }
 
 @article{lu2012,
@@ -62,6 +189,42 @@
   volume  = {3}, number = {3}, pages = {1263--1270}, year = {2012}
 }
 
+@article{mathieu2013,
+  author  = {J. L. Mathieu and S. Koch and D. S. Callaway},
+  title   = {State estimation and control of electric loads to manage real-time energy imbalance},
+  journal = {IEEE Transactions on Power Systems},
+  volume  = {28}, number = {1}, pages = {430--440}, year = {2013}
+}
+
+@article{zhang2013,
+  author  = {W. Zhang and J. Lian and C.-Y. Chang and K. Kalsi},
+  title   = {Aggregated modeling and control of air conditioning loads for demand response},
+  journal = {IEEE Transactions on Power Systems},
+  volume  = {28}, number = {4}, pages = {4655--4664}, year = {2013},
+  doi     = {10.1109/TPWRS.2013.2266121}
+}
+
+@article{hao2015,
+  author  = {H. Hao and B. M. Sanandaji and K. Poolla and T. L. Vincent},
+  title   = {Aggregate flexibility of thermostatically controlled loads},
+  journal = {IEEE Transactions on Power Systems},
+  volume  = {30}, number = {1}, pages = {189--198}, year = {2015},
+  doi     = {10.1109/TPWRS.2014.2328865}
+}
+
+@inproceedings{almassalkhi2017,
+  author    = {M. Almassalkhi and J. Frolik and P. Hines},
+  title     = {Packetized energy management: Asynchronous and anonymous coordination of thermostatically controlled loads},
+  booktitle = {Proc. American Control Conference (ACC)},
+  address   = {Seattle, WA}, year = {2017}
+}
+
+@misc{oyefeso2024,
+  author       = {O. Oyefeso and G. Geller and I. Granitsas and D. S. Callaway and J. L. Mathieu},
+  title        = {A hardware-in-the-loop experimental testbed using air conditioners for grid balancing},
+  howpublished = {arXiv:2411.11893 [eess.SY]}, year = {2024}
+}
+
 @article{xu2016,
   author  = {Y. Xu and F. Pan and L. Tong},
   title   = {Dynamic scheduling for charging electric vehicles: A priority rule},
@@ -69,6 +232,7 @@
   volume  = {61}, number = {12}, pages = {4094--4099}, year = {2016}
 }
 
+% ---------------------------------------------------------------- standards
 @standard{ieee1366,
   title        = {{IEEE} Guide for Electric Power Distribution Reliability Indices},
   organization = {IEEE}, number = {IEEE Std 1366-2022}, year = {2022}
@@ -79,90 +243,101 @@
   organization = {IEEE}, number = {IEEE Std C37.118.1-2011}, year = {2011}
 }
 
-@misc{srpc2024,
-  author       = {{Southern Regional Power Committee}},
-  title        = {Minutes of the special {OCC} meeting / task force on {AUFLS}, 27 March 2024},
-  howpublished = {\url{https://www.srpc.kar.nic.in/website/2023/meetings/special/splocc_20240327mom.pdf}},
-  year         = {2024}, note = {VERIFY exact title}
+% ---------------------------------------------------------------- events and Indian grid documents
+@techreport{eso2019,
+  author      = {{National Grid ESO}},
+  title       = {Technical Report on the Events of 9 {August} 2019},
+  institution = {National Grid Electricity System Operator}, address = {Warwick, UK},
+  year        = {2019}, month = sep
+}
+
+@techreport{india2012,
+  author      = {{Enquiry Committee on Grid Disturbance}},
+  title       = {Report on the Grid Disturbance in {Northern Region} on 30th {July} 2012 and in {Northern, Eastern \& North-Eastern Region} on 31st {July} 2012},
+  institution = {Ministry of Power, Government of India}, address = {New Delhi},
+  year        = {2012}, month = aug
+}
+
+@misc{iegc,
+  author       = {{Central Electricity Regulatory Commission}},
+  title        = {Central Electricity Regulatory Commission ({Indian} Electricity Grid Code) Regulations, 2023},
+  howpublished = {Gazette of India, in force from 1 October 2023},
+  year         = {2023}
+}
+
+@misc{npc2018,
+  author       = {{National Power Committee, Central Electricity Authority}},
+  title        = {Minutes of the 8th meeting of the {National Power Committee}, held on 30 {November} 2018},
+  howpublished = {\url{https://cea.nic.in/old/reports/committee/npc/meetings/npcMinutes-8.pdf}},
+  year         = {2018}
+}
+
+@misc{npc2024,
+  author       = {{National Power Committee, Central Electricity Authority}},
+  title        = {Minutes of the 14th meeting of the {National Power Committee}, held on 3 {February} 2024},
+  howpublished = {\url{https://cea.nic.in/wp-content/uploads/nat_power_com/2024/02/Minutes_of_the_14th_NPC_meeting_held_on_03_02_2024_at_Bangalore-2.pdf}},
+  year         = {2024}
+}
+
+@misc{nerpc2026,
+  author       = {{North Eastern Regional Power Committee}},
+  title        = {Minutes of the 239th {Operation Coordination Committee} meeting},
+  howpublished = {\url{https://nerpc.gov.in/wp-content/uploads/2026/07/239th-OCCM-Minutes.pdf}},
+  year         = {2026}
+}
+
+@misc{gridindia_frc,
+  author       = {{Grid Controller of India}},
+  title        = {Frequency response characteristic assessment, 2023--24},
+  howpublished = {\url{https://posoco.in/en/frc/frc-2023-24}},
+  year         = {2024}
 }
 
 @misc{nerpc2023,
   author       = {{North Eastern Regional Power Committee}},
-  title        = {Minutes of the 61st meeting, item {B.10(B)}: grid event of 15 May 2023},
+  title        = {Minutes of the 61st meeting},
   howpublished = {\url{https://nerpc.gov.in/wp-content/uploads/2023/10/Minutes-of-the-61-260620230506.pdf}},
-  year         = {2023}, note = {VERIFY exact title}
+  year         = {2023}
 }
 
-@misc{erpc2026,
-  author       = {{Eastern Regional Power Committee}},
-  title        = {{ERLDC} briefing on the grid event of 13 May 2026},
-  howpublished = {Eastern Regional Power Committee meeting documents},
-  year         = {2026}, note = {VERIFY title and URL}
+@misc{khavda2026,
+  author       = {{Power Peak Digest}},
+  title        = {Khavda blackout probe reveals why 8,963 {MW} of renewable power was lost},
+  howpublished = {\url{https://powerpeakdigest.com/khavda-blackout-probe-8963-mw-power-loss/}},
+  year         = {2026}
 }
 
 @misc{tatapower,
   author       = {{Tata Power}},
   title        = {Tata Power joins hands with {AutoGrid} to expand {AI}-enabled smart energy management system in {Mumbai}},
-  howpublished = {\url{https://www.tatapower.com/news-and-media/media-releases/tata-power-joins-hands-with-autogrid-to-expand-ai-enabled-smart-energy-management-system-in-mumbai}},
-  note         = {Press release; VERIFY date}
+  howpublished = {Press release},
+  year         = {2023}, month = feb
 }
 
-@misc{bee_epi,
-  author       = {{Bureau of Energy Efficiency and UNDP-GEF}},
-  title        = {Energy benchmarks for commercial buildings},
-  howpublished = {\url{https://www.beeindia.gov.in/sites/default/files/Flyer_22nd%20Jan.pdf}},
-  note         = {Flyer; VERIFY year}
+@misc{icap2019,
+  author       = {{Ozone Cell, Ministry of Environment, Forest and Climate Change}},
+  title        = {India Cooling Action Plan},
+  howpublished = {Government of India, New Delhi},
+  year         = {2019}, month = mar
 }
 
-@article{wang2016,
-  author  = {Wang, Q. and Tang, Y. and Li, F. and Li, M. and Li, Y. and Ni, M.},
-  title   = {Coordinated Scheme of Under-Frequency Load Shedding with Intelligent Appliances in a Cyber Physical Power System},
-  journal = {Energies}, volume = {9}, number = {8}, pages = {630}, year = {2016},
-  doi     = {10.3390/en9080630}, note = {VERIFY author initials}
+@misc{un2015,
+  author       = {{United Nations General Assembly}},
+  title        = {Transforming our world: the 2030 {Agenda} for {Sustainable Development}},
+  howpublished = {Resolution A/RES/70/1},
+  year         = {2015}
 }
 
-@article{terzija2006,
-  author  = {V. V. Terzija},
-  title   = {Adaptive underfrequency load shedding based on the magnitude of the disturbance estimation},
-  journal = {IEEE Transactions on Power Systems},
-  volume  = {21}, number = {3}, pages = {1260--1266}, year = {2006},
-  doi     = {10.1109/TPWRS.2006.879315}
+@article{chassin2014,
+  author  = {D. P. Chassin and J. C. Fuller and N. Djilali},
+  title   = {{GridLAB-D}: An agent-based simulation framework for smart grids},
+  journal = {Journal of Applied Mathematics},
+  volume  = {2014}, pages = {492320}, year = {2014}
 }
 
-@misc{elsaadany2025,
-  author       = {M. Elsaadany and M. H. Ali and A. Pandey and M. R. Almassalkhi},
-  title        = {{AC}-aware optimization framework for under-frequency load shedding},
-  howpublished = {arXiv:2501.03020}, year = {2025}
-}
-
-@misc{panagi2026,
-  author       = {S. Panagi and F. Kourougianni and A. V. Olympios and C. Spanias and P. Aristidou},
-  title        = {Dynamic and risk-aware procurement of fast frequency response from electric vehicles and heat pumps},
-  howpublished = {arXiv:2611.24026}, year = {2026}
-}
-
-@misc{xu2023,
-  author       = {B. Xu and V. Paduani and Q. Xiao and L. Song and D. Lubkeman and N. Lu},
-  title        = {Under-frequency load shedding for power reserve management in islanded microgrids},
-  howpublished = {arXiv:2309.01278}, year = {2023}
-}
-
-@misc{elzawawy2019,
-  author       = {{Elzawawy et al.}},
-  title        = {Adaptive under-frequency load shedding using an analytic system frequency response model and genetic algorithm},
-  howpublished = {International Journal of Circuits, Systems and Signal Processing / IARAS, 2019},
-  note         = {VERIFY authors, exact title and venue: https://www.iaras.org/filedownloads/ijc/2019/006-0005(2019).pdf}
-}
-
-@techreport{pnnl2014,
-  author      = {{Pacific Northwest National Laboratory}},
-  title       = {Loads as a Resource: Frequency Responsive Demand},
-  institution = {PNNL}, number = {PNNL-23764}, year = {2014}
-}
-
-@misc{iegc,
-  author       = {{Central Electricity Regulatory Commission}},
-  title        = {Indian Electricity Grid Code Regulations},
-  year         = {2023},
-  note         = {Normal frequency band 49.90--50.05 Hz. VERIFY clause number and notification date}
+@article{sinitsyn2013,
+  author  = {N. A. Sinitsyn and S. Kundu and S. Backhaus},
+  title   = {Safe protocols for generating power pulses with heterogeneous populations of thermostatically controlled loads},
+  journal = {Energy Conversion and Management},
+  volume  = {67}, pages = {297--308}, year = {2013}
 }

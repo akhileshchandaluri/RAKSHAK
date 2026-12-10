@@ -25,6 +25,12 @@ Decision rule, every dispatch interval:
    protection target plus a hysteresis. Appliances that have left their comfort
    band are considered first.
 
+Over an impaired channel every curtailment command carries its send time, and the
+appliance discards an "off" command older than ``command_ttl_s`` (5 s). A curtailment
+computed from frequency measured that long ago arrives after the nadir it was meant to
+contain; without acknowledgements, applying it late only adds relief the controller has
+already re-planned around. Restore commands do not expire.
+
 Critical (tier 0) and essential (tier 1) loads are never candidates; only enrolled,
 consenting, supported flexible (tier 2) appliances can be curtailed.
 """
@@ -45,8 +51,9 @@ class NadirPredictivePolicy(DispatchPolicy):
 
     def __init__(self, margin_hz=0.05, restore_hysteresis_hz=0.05, actuation_delay_s=0.0,
                  inertia_error=0.0, detect_hz=0.02, comm_latency_s=0.0, comm_jitter_s=0.0,
-                 comm_loss=0.0, seed=0):
+                 comm_loss=0.0, seed=0, command_ttl_s=5.0):
         self.comm = (comm_latency_s, comm_jitter_s, comm_loss, seed)
+        self.command_ttl_s = command_ttl_s
         self.margin_hz = margin_hz
         self.restore_hysteresis_hz = restore_hysteresis_hz
         self.actuation_delay_s = actuation_delay_s
@@ -69,6 +76,7 @@ class NadirPredictivePolicy(DispatchPolicy):
         self.seen_ufls_w = 0.0
         self.normal_band_hz = cfg.threshold_recover      # 49.90 Hz, lower edge of the IEGC band
         self.went_low = self.back_in_band = False
+        self.expired_commands = 0
 
     def _pending(self, now):
         self.in_flight = [(t, p) for t, p in self.in_flight if t > now]
@@ -334,16 +342,19 @@ class NadirPredictivePolicy(DispatchPolicy):
         if self.channel.ideal:
             self._apply(fleet, now, action, building, device)
         else:
-            self.channel.send(now, (action, building, device))
+            self.channel.send(now, (action, building, device, now))
 
     def on_step(self, fleet, now, frequency):
         self.observer.track(now, frequency)
-        for action, building, device in self.channel.due(now):
-            self._apply(fleet, now, action, building, device)
+        for action, building, device, sent in self.channel.due(now):
+            self._apply(fleet, now, action, building, device, sent)
 
-    def _apply(self, fleet, now, action, building, device):
+    def _apply(self, fleet, now, action, building, device, sent=None):
         fleet.power_dirty = True
         if action == "off":
+            if sent is not None and now - sent > self.command_ttl_s:
+                self.expired_commands += 1     # stale curtailment: the appliance ignores it
+                return
             if not (building.energized and device.is_on and device.eligible(now)):
                 return
             device.turn_off(now)
