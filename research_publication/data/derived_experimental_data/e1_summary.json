@@ -21,7 +21,7 @@
    "std": 0.0
   },
   "final_hz": {
-   "mean": 50.0095,
+   "mean": 50.0093,
    "std": 0.0002
   },
   "aufls_stages": {
@@ -69,11 +69,11 @@
    "std": 0.0
   },
   "campus_min_kw": {
-   "mean": 652.2,
+   "mean": 690.7,
    "std": 0.0
   },
   "campus_base_kw": {
-   "mean": 652.22,
+   "mean": 690.67,
    "std": 0.0
   }
  },
@@ -95,12 +95,12 @@
    "std": 0.0
   },
   "settling_time_s": {
-   "mean": 246.4,
-   "std": 0.1581
+   "mean": 116.8,
+   "std": 0.0
   },
   "final_hz": {
-   "mean": 49.9444,
-   "std": 0.0007
+   "mean": 50.0091,
+   "std": 0.0001
   },
   "aufls_stages": {
    "mean": 1.0,
@@ -123,7 +123,7 @@
    "std": 0.0
   },
   "flexible_deferred_wh": {
-   "mean": 7287.07,
+   "mean": 9653.33,
    "std": 0.0
   },
   "comfort_violation_degmin": {
@@ -131,11 +131,11 @@
    "std": 0.0
   },
   "campus_off_grid_peak": {
-   "mean": 66.0,
+   "mean": 62.0,
    "std": 0.0
   },
   "campus_dark_peak": {
-   "mean": 4.0,
+   "mean": 0.0,
    "std": 0.0
   },
   "campus_paused_peak": {
@@ -143,15 +143,15 @@
    "std": 0.0
   },
   "campus_energy_not_served_kwh": {
-   "mean": 14.54,
+   "mean": 25.25,
    "std": 0.0
   },
   "campus_min_kw": {
-   "mean": 35.6,
+   "mean": 43.8,
    "std": 0.0
   },
   "campus_base_kw": {
-   "mean": 652.22,
+   "mean": 690.67,
    "std": 0.0
   }
  },
@@ -173,160 +173,8 @@
    "std": 0.0
   },
   "settling_time_s": {
-   "mean": 118.1,
-   "std": 2.1057
-  },
-  "final_hz": {
-   "mean": 50.0095,
-   "std": 0.0002
-  },
-  "aufls_stages": {
-   "mean": 0.0,
-   "std": 0.0
-  },
-  "customers_interrupted": {
-   "mean": 27.9,
-   "std": 4.1486
-  },
-  "households_curtailed": {
-   "mean": 27.9,
-   "std": 4.1486
-  },
-  "households_disconnected": {
-   "mean": 0.0,
-   "std": 0.0
-  },
-  "critical_energy_not_served_wh": {
-   "mean": 0.0,
-   "std": 0.0
-  },
-  "flexible_deferred_wh": {
-   "mean": 1438.913,
-   "std": 75.0988
-  },
-  "comfort_violation_degmin": {
-   "mean": 0.0,
-   "std": 0.0
-  },
-  "campus_off_grid_peak": {
-   "mean": 0.0,
-   "std": 0.0
-  },
-  "campus_dark_peak": {
-   "mean": 0.0,
-   "std": 0.0
-  },
-  "campus_paused_peak": {
-   "mean": 5.9,
-   "std": 0.3162
-  },
-  "campus_energy_not_served_kwh": {
-   "mean": 0.239,
-   "std": 0.0799
-  },
-  "campus_min_kw": {
-   "mean": 632.28,
-   "std": 0.8854
-  },
-  "campus_base_kw": {
-   "mean": 652.22,
-   "std": 0.0
-  }
- },
- "edge": {
-  "nadir_hz": {
-   "mean": 49.742,
-   "std": 0.0095
-  },
-  "time_to_nadir_s": {
-   "mean": 163.48,
-   "std": 57.1954
-  },
-  "max_abs_rocof_hz_s": {
-   "mean": 0.4247,
-   "std": 0.0266
-  },
-  "max_deviation_hz": {
-   "mean": 0.258,
-   "std": 0.0095
-  },
-  "final_hz": {
-   "mean": 49.9667,
-   "std": 0.0284
-  },
-  "aufls_stages": {
-   "mean": 0.0,
-   "std": 0.0
-  },
-  "customers_interrupted": {
-   "mean": 40.1,
-   "std": 6.4196
-  },
-  "households_curtailed": {
-   "mean": 40.1,
-   "std": 6.4196
-  },
-  "households_disconnected": {
-   "mean": 0.0,
-   "std": 0.0
-  },
-  "critical_energy_not_served_wh": {
-   "mean": 0.0,
-   "std": 0.0
-  },
-  "flexible_deferred_wh": {
-   "mean": 4211.532,
-   "std": 697.3816
-  },
-  "comfort_violation_degmin": {
-   "mean": 0.0,
-   "std": 0.0
-  },
-  "campus_off_grid_peak": {
-   "mean": 0.0,
-   "std": 0.0
-  },
-  "campus_dark_peak": {
-   "mean": 0.0,
-   "std": 0.0
-  },
-  "campus_paused_peak": {
-   "mean": 4.2,
-   "std": 1.4757
-  },
-  "campus_energy_not_served_kwh": {
-   "mean": 0.817,
-   "std": 0.6191
-  },
-  "campus_min_kw": {
-   "mean": 634.41,
-   "std": 11.8107
-  },
-  "campus_base_kw": {
-   "mean": 652.22,
-   "std": 0.0
-  }
- },
- "np_mrd": {
-  "nadir_hz": {
-   "mean": 49.4818,
-   "std": 0.0032
-  },
-  "time_to_nadir_s": {
-   "mean": 5.405,
-   "std": 0.0158
-  },
-  "max_abs_rocof_hz_s": {
-   "mean": 0.404,
-   "std": 0.0
-  },
-  "max_deviation_hz": {
-   "mean": 0.5182,
-   "std": 0.0032
-  },
-  "settling_time_s": {
-   "mean": 188.77,
-   "std": 0.3368
+   "mean": 117.12,
+   "std": 3.198
   },
   "final_hz": {
    "mean": 50.0093,
@@ -337,12 +185,12 @@
    "std": 0.0
   },
   "customers_interrupted": {
-   "mean": 1.0,
-   "std": 0.0
+   "mean": 36.0,
+   "std": 3.9721
   },
   "households_curtailed": {
-   "mean": 1.0,
-   "std": 0.0
+   "mean": 36.0,
+   "std": 3.9721
   },
   "households_disconnected": {
    "mean": 0.0,
@@ -353,8 +201,8 @@
    "std": 0.0
   },
   "flexible_deferred_wh": {
-   "mean": 801.779,
-   "std": 30.4033
+   "mean": 1470.86,
+   "std": 81.5992
   },
   "comfort_violation_degmin": {
    "mean": 0.0,
@@ -369,45 +217,123 @@
    "std": 0.0
   },
   "campus_paused_peak": {
-   "mean": 8.8,
-   "std": 1.3166
+   "mean": 2.0,
+   "std": 0.0
   },
   "campus_energy_not_served_kwh": {
-   "mean": 0.799,
-   "std": 0.0307
+   "mean": 0.087,
+   "std": 0.0316
   },
   "campus_min_kw": {
-   "mean": 618.33,
-   "std": 0.7304
+   "mean": 685.2,
+   "std": 0.0
   },
   "campus_base_kw": {
-   "mean": 652.22,
+   "mean": 690.67,
    "std": 0.0
   }
  },
- "hybrid": {
+ "edge": {
   "nadir_hz": {
-   "mean": 49.475,
-   "std": 0.0083
+   "mean": 49.7407,
+   "std": 0.0081
   },
   "time_to_nadir_s": {
-   "mean": 5.75,
-   "std": 0.0
+   "mean": 181.6,
+   "std": 0.2186
   },
   "max_abs_rocof_hz_s": {
-   "mean": 0.3813,
-   "std": 0.0007
+   "mean": 0.423,
+   "std": 0.0277
   },
   "max_deviation_hz": {
-   "mean": 0.525,
-   "std": 0.0083
+   "mean": 0.2593,
+   "std": 0.0081
   },
   "settling_time_s": {
-   "mean": 110.285,
-   "std": 40.8541
+   "mean": 221.96,
+   "std": 23.2788
   },
   "final_hz": {
-   "mean": 50.0095,
+   "mean": 49.9663,
+   "std": 0.0227
+  },
+  "aufls_stages": {
+   "mean": 0.0,
+   "std": 0.0
+  },
+  "customers_interrupted": {
+   "mean": 40.4,
+   "std": 7.1833
+  },
+  "households_curtailed": {
+   "mean": 40.4,
+   "std": 7.1833
+  },
+  "households_disconnected": {
+   "mean": 0.0,
+   "std": 0.0
+  },
+  "critical_energy_not_served_wh": {
+   "mean": 0.0,
+   "std": 0.0
+  },
+  "flexible_deferred_wh": {
+   "mean": 4327.902,
+   "std": 593.0266
+  },
+  "comfort_violation_degmin": {
+   "mean": 0.0,
+   "std": 0.0
+  },
+  "campus_off_grid_peak": {
+   "mean": 0.0,
+   "std": 0.0
+  },
+  "campus_dark_peak": {
+   "mean": 0.0,
+   "std": 0.0
+  },
+  "campus_paused_peak": {
+   "mean": 8.9,
+   "std": 1.4491
+  },
+  "campus_energy_not_served_kwh": {
+   "mean": 1.031,
+   "std": 0.1992
+  },
+  "campus_min_kw": {
+   "mean": 671.82,
+   "std": 3.7647
+  },
+  "campus_base_kw": {
+   "mean": 690.67,
+   "std": 0.0
+  }
+ },
+ "np_mrd": {
+  "nadir_hz": {
+   "mean": 49.4782,
+   "std": 0.0007
+  },
+  "time_to_nadir_s": {
+   "mean": 5.42,
+   "std": 0.0258
+  },
+  "max_abs_rocof_hz_s": {
+   "mean": 0.404,
+   "std": 0.0
+  },
+  "max_deviation_hz": {
+   "mean": 0.5218,
+   "std": 0.0007
+  },
+  "settling_time_s": {
+   "mean": 188.99,
+   "std": 0.1897
+  },
+  "final_hz": {
+   "mean": 50.0091,
    "std": 0.0002
   },
   "aufls_stages": {
@@ -415,12 +341,12 @@
    "std": 0.0
   },
   "customers_interrupted": {
-   "mean": 1.8,
-   "std": 0.4216
+   "mean": 1.0,
+   "std": 0.0
   },
   "households_curtailed": {
-   "mean": 1.8,
-   "std": 0.4216
+   "mean": 1.0,
+   "std": 0.0
   },
   "households_disconnected": {
    "mean": 0.0,
@@ -431,8 +357,8 @@
    "std": 0.0
   },
   "flexible_deferred_wh": {
-   "mean": 655.125,
-   "std": 48.232
+   "mean": 830.255,
+   "std": 29.4049
   },
   "comfort_violation_degmin": {
    "mean": 0.0,
@@ -447,19 +373,97 @@
    "std": 0.0
   },
   "campus_paused_peak": {
-   "mean": 5.7,
-   "std": 1.4944
+   "mean": 12.3,
+   "std": 1.4181
   },
   "campus_energy_not_served_kwh": {
-   "mean": 0.23,
-   "std": 0.2741
+   "mean": 0.831,
+   "std": 0.0311
   },
   "campus_min_kw": {
-   "mean": 631.94,
-   "std": 6.2729
+   "mean": 656.23,
+   "std": 0.6219
   },
   "campus_base_kw": {
-   "mean": 652.22,
+   "mean": 690.67,
+   "std": 0.0
+  }
+ },
+ "hybrid": {
+  "nadir_hz": {
+   "mean": 49.473,
+   "std": 0.0057
+  },
+  "time_to_nadir_s": {
+   "mean": 5.735,
+   "std": 0.0242
+  },
+  "max_abs_rocof_hz_s": {
+   "mean": 0.3829,
+   "std": 0.0003
+  },
+  "max_deviation_hz": {
+   "mean": 0.527,
+   "std": 0.0057
+  },
+  "settling_time_s": {
+   "mean": 120.255,
+   "std": 46.9672
+  },
+  "final_hz": {
+   "mean": 50.0092,
+   "std": 0.0002
+  },
+  "aufls_stages": {
+   "mean": 0.0,
+   "std": 0.0
+  },
+  "customers_interrupted": {
+   "mean": 1.7,
+   "std": 0.483
+  },
+  "households_curtailed": {
+   "mean": 1.7,
+   "std": 0.483
+  },
+  "households_disconnected": {
+   "mean": 0.0,
+   "std": 0.0
+  },
+  "critical_energy_not_served_wh": {
+   "mean": 0.0,
+   "std": 0.0
+  },
+  "flexible_deferred_wh": {
+   "mean": 669.397,
+   "std": 85.7179
+  },
+  "comfort_violation_degmin": {
+   "mean": 0.0,
+   "std": 0.0
+  },
+  "campus_off_grid_peak": {
+   "mean": 0.0,
+   "std": 0.0
+  },
+  "campus_dark_peak": {
+   "mean": 0.0,
+   "std": 0.0
+  },
+  "campus_paused_peak": {
+   "mean": 7.8,
+   "std": 3.1552
+  },
+  "campus_energy_not_served_kwh": {
+   "mean": 0.3,
+   "std": 0.3407
+  },
+  "campus_min_kw": {
+   "mean": 668.15,
+   "std": 7.4448
+  },
+  "campus_base_kw": {
+   "mean": 690.67,
    "std": 0.0
   }
  }

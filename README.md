@@ -64,7 +64,9 @@ export RAKSHAK_CESIUM_TOKEN=...   # free Cesium ion Community token
 export RAKSHAK_ARCGIS_KEY=...     # free ArcGIS Location Platform key (basemaps)
 ```
 
-Without them, or offline, the twin falls back to the drawn model.
+Without them, or offline, the twin falls back to the drawn model. The credits line at the bottom right says which is in use: "Drawn ground (satellite imagery unavailable…)" means the ArcGIS key is missing or has expired (ArcGIS keys carry an expiry date; renew it in the ArcGIS Location Platform dashboard), and a greyed-out **Photoreal** button means the Cesium token is missing or the tiles could not be reached.
+
+Colours in the 3D view: **green** supplied, **amber** flexible appliances paused by Rakshak, **red** grid supply cut (violet windows: essential circuits on UPS/generator), **grey** outside RVCE or no load. Only campus buildings are coloured; the neighbourhood's homes are simulated and counted but drawn grey.
 
 The original street view is at `/street.html`. The appliance request and review pages are at `/appliances.html` and `/reviewer.html`; the server prints the reviewer credential on start.
 
@@ -103,9 +105,10 @@ python -B paper/figures.py
 Documented facts in `data/rvce/facts.json`, each with its source URL:
 
 - **Equipment:** every building has an inventory. RVCE's documented counts (122 classrooms, 95 smart boards, 27 projectors, 73 computer labs with 2,499 desktops, data centre, 140 Wi-Fi points, 9 lifts, 1,280 hostel rooms) are shared out by floor area, lighting follows the lumen method, and every rating cites a source (`data/rvce/equipment.json`).
-- **Energy:** one usage factor (0.233) makes the inventory reproduce RVCE's April 2024 BESCOM bill (432 kW average with solar, sub-metered tenants removed).
-- **Essential supply:** smart boards, projectors, servers, network, lifts, water pumps and the Medical Centre are on the UPS/generator-backed circuit (87 kW against 980 kVA of generators). The Medical Centre is never cut. RVCE is modelled as one 11 kV feeder on AUFLS stage 1, so a stage-1 trip takes the whole campus off grid together.
+- **Energy:** one usage factor (0.228) makes the inventory reproduce RVCE's April 2024 BESCOM bill (432 kW average with solar, sub-metered tenants removed).
+- **Essential supply:** smart boards, projectors, servers, network, lifts, water pumps, exit signs, CCTV, research freezers and the Medical Centre are on the UPS/generator-backed circuit (92 kW connected against 980 kVA of generators). The Medical Centre is never cut. RVCE is modelled as one 11 kV feeder on AUFLS stage 1, so a stage-1 trip takes the whole campus off grid together.
 - **Validation:** `python -B benchmarks/validate_twin.py` checks the counts, the generator margin and the bill, and replays the Rajasthan 2023 and Khavda 2026 events with the campus included (nadirs within 0.003 Hz of the records).
+- **Every building:** `python -B benchmarks/building_audit.py` replays every policy at 2–20 % loss and checks each RVCE building frame by frame (colour against paused units, cut load, protected Medical Centre, tenants never paused, relay settings reached). It writes [`docs/buildings.md`](docs/buildings.md): each building's equipment, flexible units, unit settings and behaviour per scenario.
 - **Solar:** the 500 kW rooftop PV is placed on the eight buildings named in the BESCOM commissioning report, shared by roof area.
 
 The OSM outline covers the whole RV educational campus (about 49 acres, including RV University and other RV institutions). RVCE's own documents give 16.85 acres; each building carries its institution.

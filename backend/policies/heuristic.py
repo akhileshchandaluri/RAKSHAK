@@ -36,7 +36,7 @@ class HeuristicPolicy(DispatchPolicy):
                 ((b, d) for b, d in enrolled if d.is_on and d.eligible(now)),
                 key=lambda pair: (
                     -pair[1].absorbing, pair[1].shed_seconds,
-                    pair[1].key == "ac", -pair[1].base_w,
+                    pair[1].spec.get("catalog_key", pair[1].key) == "ac", -pair[1].base_w,
                     pair[0].local_freq_offset,
                 ),
             )

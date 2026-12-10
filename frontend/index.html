@@ -84,7 +84,7 @@
           <option value="none">No protection</option>
         </select>
       </label>
-      <label class="fld rng">Generation lost <output id="o-x-loss"></output><input type="range" id="x-loss" min="1" max="15" step="0.5" value="5"></label>
+      <label class="fld rng">Generation lost <output id="o-x-loss"></output><input type="range" id="x-loss" min="1" max="20" step="0.5" value="5"></label>
       <label class="fld rng">Grid inertia H <output id="o-x-H"></output><input type="range" id="x-H" min="1.5" max="8" step="0.5" value="3"></label>
       <label class="fld">Governor response
         <select id="x-km"><option value="0.15">Calibrated to Indian events</option><option value="0.95">Textbook reheat unit</option></select>
@@ -124,9 +124,10 @@
       <button class="chip-btn" id="open-directory" title="List every campus building">Buildings</button>
       <div class="legend">
         <span><i class="sw normal"></i>Supplied</span>
-        <span><i class="sw curtailed"></i>Appliance paused</span>
-        <span><i class="sw protected"></i>Essentials on UPS/DG</span>
-        <span><i class="sw open"></i>No supply</span>
+        <span><i class="sw curtailed"></i>Appliances paused</span>
+        <span><i class="sw open"></i>Power cut</span>
+        <span><i class="sw protected"></i>Cut · essentials on UPS/DG</span>
+        <span><i class="sw ctx"></i>Outside RVCE / no load</span>
       </div>
     </div>
   </main>

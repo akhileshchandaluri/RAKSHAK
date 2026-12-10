@@ -32,7 +32,8 @@ def run_traced(fields, duration=270.0, initial_hz=None, every=1):
         sim.grid.reset(loss=sc.generation_loss, t_rec=sc.t_recover, disturbance=sc.disturbance,
                        initial_frequency_hz=initial_hz)
     fleet, grid = sim.fleet, sim.grid
-    campus = fleet.campus_buildings
+    # Construction sites and canopies have no electrical load; like the app, they are not counted.
+    campus = [b for b in fleet.campus_buildings if b.campus["use"] not in ("construction", "shelter")]
     trace = {k: [] for k in ("t", "f", "rocof", "load_pu", "campus_kw", "campus_essential_kw",
                              "campus_supplied", "campus_paused", "campus_dark", "campus_backup")}
     step = 0

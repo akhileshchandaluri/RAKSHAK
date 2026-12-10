@@ -44,9 +44,11 @@ Its control rule switched appliances off in proportion to how far frequency had 
 
 - **Inventories:** all 67 campus buildings have equipment lists. RVCE's documented classrooms, smart boards, projectors, computer labs, desktops, data centre, Wi-Fi and lifts are reproduced exactly, and every rating cites a datasheet, programme or utility source.
 - **Calibration:** one usage factor reproduces RVCE's real April 2024 electricity bill. The old benchmark-based estimate was about three times too high.
-- **Visibility:** lit windows mean a building is supplied. Violet means the grid is cut and only essential circuits run on the generators; dark means no supply. A campus power bar, a **Buildings** directory and a per-building equipment table show live status.
+- **Visibility:** green means a building is supplied, amber that flexible appliances are paused, red that its grid supply is cut (violet windows: essential circuits on UPS/generator). Only RVCE's buildings are coloured; buildings outside the campus (including the simulated neighbourhood homes) are grey. A campus power bar, a **Buildings** directory and a per-building equipment table show live status.
 - **Whole-campus feeder:** RVCE is one 11 kV feeder, so when AUFLS stage 1 operates the whole campus loses the grid together; essentials stay on the generators.
-- **Protection:** the Medical Centre is protected and never loses power. Smart boards, servers, network, lifts and pumps are always supplied.
+- **Protection:** the Medical Centre is protected and never loses power. Smart boards, servers, network, lifts, pumps, exit signs, CCTV and research freezers are always supplied.
+- **Unit by unit:** each building's running ACs and geysers are simulated as separate units, each with its own relay setting (edge), pre-armed trigger (hybrid), restart delay and room temperature. A building's card says how many of its units are paused or restarting and lists each unit's setting in the loaded scenario.
+- **Per-building check:** `benchmarks/building_audit.py` replays all six policies at 2–20 % loss and checks every RVCE building frame by frame; [`docs/buildings.md`](buildings.md) tabulates each building's equipment, settings and behaviour.
 - **Validation:** the Rajasthan 2023 and Khavda 2026 events, replayed with the campus included, match the recorded nadirs within 0.003 Hz.
 
 ### 4. Hardware
@@ -82,7 +84,7 @@ They are different timescales, objectives and control problems.
 
 1. **The twin (Story step 1).** Start in Photoreal. "This is RVCE from Google's aerial 3D capture. Every building's energy is calibrated to the NAAC figures. Click one." Open the Chemical Engineering block and read its sources. Switch to Model: "Our own model, used offline: OpenStreetMap names, floors and roads on satellite imagery."
 2. **The event (step 2).** "A 5 % generation loss, the size of the Rajasthan 2023 and Khavda 2026 events. Watch the frequency in the top bar."
-3. **AUFLS (step 3).** "At 49.4 Hz whole feeders open. Red buildings are dark, whatever they were running."
+3. **AUFLS (step 3).** "At 49.4 Hz whole feeders open. Campus buildings turn red, whatever they were running."
 4. **Threshold rule (step 4).** "Phase 2's rule stops AUFLS but pauses far more homes than needed, and overshoots."
 5. **Rakshak (step 5).** The explainer opens. "Half a second after the trip it estimates the shortfall from the rate of fall, predicts the dip, and asks for the minimum relief. Here is the list it chose and why."
 6. **Real networks (step 6).** Split screen. "With 1.5 s delay and 40 % of commands lost, central control is too late on the left. On the right, pre-armed appliances react locally in a quarter of a second."

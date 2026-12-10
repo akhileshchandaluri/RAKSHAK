@@ -219,13 +219,17 @@ class SimulationController:
     def _campus_state(building, grid):
         now = max(0.0, grid.t - grid.dt)
         energized = building.energized and not grid.collapsed
-        ac = building.devices.get("ac")
+        # Split ACs are modelled unit by unit (ac_01, ac_02, ...): report them together.
+        acs = [d for d in building.devices.values() if d.tier == 2 and d.spec.get("catalog_key", d.key) == "ac"]
+        paused = [d for d in acs if d.shed_at is not None]
+        temps = [d.thermal.temperature_c for d in acs if getattr(d, "thermal", None)]
         return {"id": building.campus["id"], "i": building.idx, "energized": energized,
                 "power_kw": round(building.get_total_power_w(now) / 1000 if energized else 0.0, 2),
-                "ac_on": bool(ac and ac.is_on and energized), "ac_kw": round(ac.base_w / 1000, 1) if ac else 0.0,
-                "ac_curtailed": bool(ac and ac.shed_at is not None), "enrolled": building.enrolled,
-                "room_c": round(ac.thermal.temperature_c, 2) if ac and ac.thermal else None,
-                "reason": ac.reason if ac else "No flexible appliance"}
+                "ac_on": bool(energized and any(d.is_on for d in acs)), "ac_kw": round(sum(d.base_w for d in acs) / 1000, 1),
+                "ac_units": len(acs), "ac_paused": len(paused),
+                "ac_curtailed": bool(paused), "enrolled": building.enrolled,
+                "room_c": round(max(temps), 2) if temps else None,
+                "reason": (paused[0] if paused else acs[0]).reason if acs else "No flexible appliance"}
 
     def service_metrics(self):
         """Customer, comfort and fairness outcomes.

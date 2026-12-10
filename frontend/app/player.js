@@ -29,7 +29,21 @@ export class Replay {
       if (i % CHECKPOINT_EVERY === 0) this.checkpoints.push(state.slice());
     });
     this.campusIndex = new Map(data.buildings.filter((b) => b.campus_id != null).map((b, k) => [b.i, k]));
+    // Flexible units per campus building (index as campus_ids): paused by the policy, and
+    // restarting after an outage (compressor delay). One array per frame, copied on change.
+    const nc = data.campus_ids?.length || 0;
+    let q = new Uint16Array(2 * nc);
+    this.unitsAt = this.frames.map((frame) => {
+      if (frame.q) { q = q.slice(); for (const [k, p, w = 0] of frame.q) { q[2 * k] = p; q[2 * k + 1] = w; } }
+      return q;
+    });
   }
+
+  /** Flexible units of campus building k (index in campus_ids) paused at time t. */
+  pausedUnits(t, k) { return this.unitsAt[this.frameIndex(t)][2 * k] ?? 0; }
+
+  /** Flexible units of campus building k still in their restart delay after an outage. */
+  restartingUnits(t, k) { return this.unitsAt[this.frameIndex(t)][2 * k + 1] ?? 0; }
 
   frameIndex(t) {
     const dt = this.data.frame_dt;
@@ -62,7 +76,7 @@ export class Replay {
     affected = hit.size;
     const stages = new Set(this.data.decisions.filter((d) => d.kind === "aufls" && d.t <= t).map((d) => d.stage)).size;
     let fmin = 50;
-    for (let i = 0; i <= this.frameIndex(t); i++) fmin = Math.min(fmin, this.frames[i].f);
+    for (let i = 0; i <= this.frameIndex(t); i++) fmin = Math.min(fmin, this.frames[i].f, this.frames[i].m?.[1] ?? 50);
     const campus = this.campusLive ??= this.data.buildings.filter((b) => b.campus_id != null && !b.no_load);
     const campusCut = campus.filter((b) => state[b.i] === 2 || state[b.i] === 3).length;
     const campusCutPeak = this.campusOffPeak[this.frameIndex(t)];   // most campus buildings off grid so far
@@ -70,6 +84,17 @@ export class Replay {
   }
 
   decisionsUpTo(t) { return this.data.decisions.filter((d) => d.t <= t); }
+
+  /** Frequency trace [t, f] up to tMax, including any dip that fell between two frames. */
+  trace(tMin = 0, tMax = Infinity) {
+    const pts = [];
+    for (const f of this.frames) {
+      if (f.t < tMin || f.t > tMax) continue;
+      if (f.m && f.m[0] >= tMin) pts.push(f.m);
+      pts.push([f.t, f.f]);
+    }
+    return pts;
+  }
 }
 
 export class Player {

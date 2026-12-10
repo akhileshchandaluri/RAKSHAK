@@ -42,7 +42,7 @@ export function renderDecision(host, titleEl, d, replay, campus) {
       ${step(6, "What it avoided", `<p>${esc(d.counterfactual)}</p>`)}`;
     const c = { pred: css("--predict"), open: css("--open"), cur: css("--curtailed"), faint: css("--faint") };
     const sx = (arr) => arr.map((f, i) => [d.t + i * d.traj_step_s, f]);
-    const actual = replay.frames.filter((f) => f.t >= d.t && f.t <= d.t + 20).map((f) => [f.t, f.f]);
+    const actual = replay.trace(d.t, d.t + 20);
     lineChart(host.querySelector("#ex-chart"), {
       series: [
         { points: sx(d.traj_without), color: c.open, label: "Predicted, no action", dash: "5 4" },
@@ -80,7 +80,7 @@ export function renderDecision(host, titleEl, d, replay, campus) {
         : `<p>${d.buildings.length} feeder blocks (${(d.local_kw ?? d.relief_kw).toFixed(0)} kW) disconnected${campusCut ? `, including ${campusCut} campus building(s)` : ""}.
            Everyone on them loses supply, whether they were running a geyser or a computer lab.</p>`)}
       ${step(3, "Restoration", `<p>The operator recloses shed feeders only after reserves arrive and frequency has been stable at or
-        above 49.90 Hz for 10 s, in small steps, last stage first. Air conditioners then restart over 3–5 minutes.</p>`)}`;
+        above 49.90 Hz for 10 s, in small steps, last stage first; RVCE's feeder closes last. Air conditioners then restart over 3–5 minutes.</p>`)}`;
     return;
   }
   host.innerHTML = `<p class="ex-lede">${esc(d.summary || "")}</p>`;

@@ -17,7 +17,8 @@ export const SCENES = [
       <p>Each building holds its own equipment: RVCE's 122 classrooms with 95 smart boards and 27 projectors, 73 computer labs
       with 2,499 desktops, the data centre, 140 Wi-Fi points and 9 lifts (NAAC report), plus lights, fans, ACs and geysers.
       Every rating has a source. One usage factor reproduces RVCE's April 2024 electricity bill (432 kW average).</p>
-      <p>Lit windows mean a building is supplied. Every building has essential equipment that must always run (exit signs,
+      <p><strong>Green</strong> means a building is supplied, <strong>amber</strong> that some of its appliances are paused,
+      <strong>red</strong> that its grid supply is cut. Only RVCE's buildings are coloured; grey buildings are outside the campus (the neighbourhood's homes are simulated and counted, but not coloured). Every building has essential equipment that must always run (exit signs,
       CCTV, smart boards, servers, lifts, pumps, research freezers) and the <strong>Medical Centre</strong> (red cross) is
       fully protected. Open <strong>Buildings</strong> to inspect any of them.</p>`,
   },
@@ -36,7 +37,7 @@ export const SCENES = [
   {
     id: "aufls", step: "Today",
     title: "Under-frequency load shedding cuts whole feeders",
-    replay: "aufls", from: 6.6, to: 75,
+    replay: "aufls", from: 6.6, to: 130,
     camera: CLOSE_VIEW,
     kpis: (c) => [["Lowest frequency", `${c.fmin.toFixed(3)} Hz`, c.fmin <= 49.4 ? "bad" : ""],
       ["AUFLS stages", c.stages, c.stages ? "bad" : ""], ["Campus buildings off grid (peak)", c.campusCutPeak, c.campusCutPeak ? "bad" : ""],
@@ -45,9 +46,10 @@ export const SCENES = [
       <p>Frequency touches 49.4 Hz and the stage-1 relays open. RVCE takes its supply from one 11 kV feeder, so
       <strong>the whole campus loses the grid at once</strong>, whatever it was running: lecture halls, labs, hostels.
       Only essential circuits (smart boards, servers, network, lifts, water pumps) carry on from the UPS and the 980 kVA
-      generators, shown in violet. The Medical Centre is on a protected supply and stays green.</p>
+      generators: the buildings turn <strong>red</strong> with violet windows. The Medical Centre is on a protected supply and stays green.</p>
       <p>The relays only see frequency. They cannot tell a geyser from a server room. The campus stays off grid until
-      reserves arrive (60 s) and the operator recloses the feeder; air conditioners then restart over 3–5 minutes.</p>`,
+      reserves arrive (60 s) and the operator has restored the region's shed load in small steps; RVCE's feeder is
+      reclosed last, about two minutes after the trip, and its buildings turn green again. Air conditioners then restart over 3–5 minutes.</p>`,
   },
   {
     id: "threshold", step: "A simple fix",
@@ -75,7 +77,7 @@ export const SCENES = [
       <strong>smallest relief</strong> that keeps frequency above the AUFLS line.</p>
       <p>It then picks who supplies it: fewest customers first (RVCE is one customer, one meter), then appliances that
       defer the least energy, then those with the most comfort slack. Here it <strong>pauses a few ACs and geysers in
-      RVCE buildings</strong> (amber) while every building stays lit. Essential equipment (Medical Centre, smart boards,
+      RVCE buildings</strong> (amber) while every building stays on the grid. Essential equipment (Medical Centre, smart boards,
       servers, lifts, pumps, exit signs, CCTV, research freezers) is never touched. The panel on the right shows its reasoning.</p>`,
   },
   {

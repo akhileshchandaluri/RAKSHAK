@@ -77,6 +77,16 @@ class ScenarioTests(unittest.TestCase):
         self.assertLessEqual(max(f["f"] for f in r["frames"]), 50.1)
         self.assertTrue(49.9 <= r["frames"][-1]["f"] <= 50.05)
 
+    def test_campus_restart_after_reclosing_is_not_a_new_disturbance(self):
+        # RVCE's air conditioners restart 3-5 min after reclosing (compressor lockout). At grid scale
+        # one campus is negligible, so once the feeder is back frequency stays in the normal band.
+        r = replay("aufls")
+        reclosed = next(e["time"] for e in r["events"] if e["action"] == "feeder_restore")
+        after = [f["f"] for f in r["frames"] if f["t"] > reclosed + 5]
+        self.assertTrue(after)
+        self.assertGreaterEqual(min(after), 49.9)
+        self.assertLessEqual(max(after), 50.05)
+
     def test_every_policy_recovers_without_large_overshoot(self):
         for name in ("npmrd", "hybrid", "threshold", "hybrid_comms"):
             with self.subTest(name=name):

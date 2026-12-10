@@ -14,6 +14,8 @@ import json
 import threading
 from pathlib import Path
 
+import numpy as np
+
 from simulation import ScenarioRequest, SimulationController
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -41,13 +43,22 @@ _locks = {}
 _guard = threading.Lock()
 
 
-def code_version():
-    """Changes whenever model or policy code changes, so stale replays are never served."""
+def _code_digest():
     digest = hashlib.sha256()
     for path in sorted((ROOT / "backend").rglob("*.py")):
         digest.update(path.read_bytes())
     digest.update((ROOT / "data" / "rvce" / "campus.json").read_bytes())
     return digest.hexdigest()[:12]
+
+
+# Taken once, when the server loads the code: replays are filed under the code that built them,
+# so a server left running while files change never serves its replays as the new version's.
+_CODE_VERSION = _code_digest()
+
+
+def code_version():
+    """Changes whenever model or policy code changes, so stale replays are never served."""
+    return _CODE_VERSION
 
 
 def _state(building, collapsed):
@@ -63,14 +74,49 @@ def _state(building, collapsed):
     return 0
 
 
+def _unit_counts(building):
+    """Flexible units of a building (paused by the control policy, the same rule as state 1;
+    waiting out their compressor restart delay after a supply interruption)."""
+    paused = restarting = 0
+    for d in building.devices.values():
+        if d.tier == 2 and d.shed_at is not None:
+            if d.outage_pending:
+                restarting += 1
+            else:
+                paused += 1
+    return paused, restarting
+
+
+def _unit_triggers(fleet):
+    """Each campus flexible unit's own trigger, as armed just before the event: the local
+    under-frequency relay setting (edge) or the pre-armed RoCoF (hybrid; None = not armed)."""
+    policy = fleet._policy
+    out = {}
+    layer = getattr(policy, "layer", None)
+    if layer is not None and getattr(layer, "pairs", None):
+        for (b, d), hz in zip(layer.pairs, layer.threshold):
+            out[id(d)] = {"trip_hz": round(float(hz), 3)}
+    armed = getattr(policy, "armed_rocof", None)
+    if armed is not None and getattr(policy, "pairs", None):
+        for (b, d), r in zip(policy.pairs, armed):
+            out[id(d)] = {"armed_rocof": round(float(r), 3) if np.isfinite(r) else None}
+    return out
+
+
 def build_replay(scenario, inventory=None):
     sim = SimulationController(scenario, inventory)
     sim.horizon = REPLAY_DURATION
     fleet, grid = sim.fleet, sim.grid
     previous = [None] * len(fleet.macro_fleet)
+    previous_q = [(0, 0)] * len(fleet.campus_buildings)
     frames = []
     next_frame = 0.0
+    triggers = None
+    low = None          # lowest frequency between frames: a nadir that falls between two frames
+    prev_f = None
     while True:
+        if triggers is None and grid.t + 1e-9 >= grid.t_trip - 0.5:
+            triggers = _unit_triggers(fleet)
         if grid.t + 1e-9 >= next_frame:
             changes = []
             for i, building in enumerate(fleet.macro_fleet):
@@ -78,6 +124,12 @@ def build_replay(scenario, inventory=None):
                 if code != previous[i]:
                     changes.append([i, code])
                     previous[i] = code
+            paused = []
+            for k, building in enumerate(fleet.campus_buildings):
+                n = _unit_counts(building)
+                if n != previous_q[k]:
+                    paused.append([k, *n])
+                    previous_q[k] = n
             now = max(0.0, grid.t - grid.dt)
             prediction = getattr(fleet._policy, "last_prediction", None)
             frames.append({
@@ -88,13 +140,20 @@ def build_replay(scenario, inventory=None):
                              (b.critical_w if b.on_backup else 0.0)) / 1000, 2)
                       for b in fleet.campus_buildings],
                 "c": changes,
+                **({"q": paused} if paused else {}),         # campus: [k, units paused, units restarting]
                 **({"x": 1} if grid.collapsed else {}),    # grid collapsed: blackout
                 "ps": round(grid.p_sec, 4),                  # secondary control (AGC) output, pu
             })
+            f_now = round(grid.f, 4)
+            if low and prev_f is not None and low[1] < min(prev_f, f_now) - 0.0005:
+                frames[-1]["m"] = [round(low[0], 2), round(low[1], 4)]   # [t, f] of a dip between frames
+            low, prev_f = None, f_now
             next_frame += FRAME_DT
         if sim.complete:
             break
         sim.step(measure_nilm=False)
+        if not grid.collapsed and (low is None or grid.f < low[1]):
+            low = (grid.t, grid.f)
     snapshot = sim.snapshot()
     index = []
     for b in fleet.macro_fleet:
@@ -105,6 +164,9 @@ def build_replay(scenario, inventory=None):
             entry["no_load"] = b.campus["use"] in ("construction", "shelter")
             entry["customer"] = str(getattr(b, "customer_id", b.idx))   # RVCE buildings share one connection
             entry["essential_kw"] = round(b.critical_w / 1000, 2)
+            entry["units"] = [{"key": d.key, "type": d.spec.get("catalog_key", d.key), "kw": round(d.base_w / 1000, 2),
+                               **(triggers or {}).get(id(d), {})}
+                              for d in b.devices.values() if d.tier == 2 and d.control]
         index.append(entry)
     return {
         "scenario": scenario.model_dump(), "frame_dt": FRAME_DT, "duration": REPLAY_DURATION,
@@ -112,6 +174,10 @@ def build_replay(scenario, inventory=None):
         "metrics": snapshot["metrics"], "nadir": snapshot["metrics"]["nadir"],
         "buildings": index, "campus_ids": [b.campus["id"] for b in fleet.campus_buildings],
         "aufls_stages_hz": grid.cfg.ufls_stages, "baseline_kw": round(fleet.baseline_macro_w / 1000, 1),
+        # Settings each policy acts on, for the building card.
+        "rules": {"rule_hz": grid.cfg.threshold_smart_shed, "rule_rocof": grid.cfg.threshold_rocof_severe, "reconnect_hz": grid.cfg.threshold_recover,
+                  "npmrd_floor_hz": round(grid.cfg.ufls_stages[0] + getattr(fleet._policy, "margin_hz", 0.0), 3),
+                  "edge_band_hz": list(getattr(getattr(fleet._policy, "layer", None), "band_hz", ()) or [])},
     }
 
 

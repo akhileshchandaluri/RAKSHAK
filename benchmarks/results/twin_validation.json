@@ -71,8 +71,8 @@
     "ratings_with_source": true,
     "inventory_lines_by_evidence": {
       "datasheet": 174,
-      "utility": 85,
-      "engineering": 9,
+      "utility": 89,
+      "engineering": 13,
       "programme": 190,
       "declared": 4
     },
@@ -82,7 +82,7 @@
     "meter_fit": {
       "target_average_kw": 432.3,
       "model_average_kw": 432.3,
-      "usage_factor": 0.2298,
+      "usage_factor": 0.2278,
       "connected_kw": 1830.5,
       "contract_demand_kva": 740,
       "recorded_max_demand_kva": 566,
@@ -118,25 +118,25 @@
         },
         {
           "mode": "np_mrd",
-          "nadir_hz": 49.487,
-          "aufls_stages": 0,
-          "customers_interrupted": 1,
-          "campus_off_grid_peak": 0,
-          "campus_on_backup_peak": 0,
-          "campus_dark_peak": 0,
-          "campus_buildings_with_appliances_paused_peak": 3,
-          "medical_centre_always_supplied": true,
-          "essential_circuits_never_lost": true
-        },
-        {
-          "mode": "hybrid",
-          "nadir_hz": 49.501,
+          "nadir_hz": 49.483,
           "aufls_stages": 0,
           "customers_interrupted": 1,
           "campus_off_grid_peak": 0,
           "campus_on_backup_peak": 0,
           "campus_dark_peak": 0,
           "campus_buildings_with_appliances_paused_peak": 4,
+          "medical_centre_always_supplied": true,
+          "essential_circuits_never_lost": true
+        },
+        {
+          "mode": "hybrid",
+          "nadir_hz": 49.5,
+          "aufls_stages": 0,
+          "customers_interrupted": 1,
+          "campus_off_grid_peak": 0,
+          "campus_on_backup_peak": 0,
+          "campus_dark_peak": 0,
+          "campus_buildings_with_appliances_paused_peak": 5,
           "medical_centre_always_supplied": true,
           "essential_circuits_never_lost": true
         }
@@ -166,13 +166,13 @@
         },
         {
           "mode": "np_mrd",
-          "nadir_hz": 49.472,
+          "nadir_hz": 49.468,
           "aufls_stages": 0,
           "customers_interrupted": 1,
           "campus_off_grid_peak": 0,
           "campus_on_backup_peak": 0,
           "campus_dark_peak": 0,
-          "campus_buildings_with_appliances_paused_peak": 13,
+          "campus_buildings_with_appliances_paused_peak": 9,
           "medical_centre_always_supplied": true,
           "essential_circuits_never_lost": true
         },
@@ -184,7 +184,7 @@
           "campus_off_grid_peak": 0,
           "campus_on_backup_peak": 0,
           "campus_dark_peak": 0,
-          "campus_buildings_with_appliances_paused_peak": 4,
+          "campus_buildings_with_appliances_paused_peak": 5,
           "medical_centre_always_supplied": true,
           "essential_circuits_never_lost": true
         }

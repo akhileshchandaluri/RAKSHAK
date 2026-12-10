@@ -30,7 +30,9 @@ EQUIPMENT = json.loads((ROOT / "data" / "rvce" / "equipment.json").read_text())
 ITEMS = EQUIPMENT["items"]
 DENS = EQUIPMENT["declared_densities"]
 LIGHT = EQUIPMENT["lighting"]
-ALWAYS_ON = {"server", "hpc", "wifi_ap", "vaccine_fridge", "fridge", "patient_monitor"}
+# Equipment that runs around the clock: the usage factor does not apply to it.
+ALWAYS_ON = {"server", "hpc", "wifi_ap", "vaccine_fridge", "fridge", "patient_monitor",
+             "exit_sign", "cctv_camera", "ult_freezer"}
 COMPUTING = re.compile(r"comput|\bcs\b|cs lab|aiml|information|lab", re.I)
 
 
@@ -160,12 +162,17 @@ def assign(buildings, facts):
         # RV University and other institutions share the campus but not RVCE's documented
         # counts or meter: transfer RVCE's per-square-metre densities.
     rvce_acad_area = sum(area_of(b) for b in acad)
+    # RVCE's air conditioners in teaching buildings: seminar halls and computer labs.
+    rvce_acad_acs = ict["seminar_halls"] * DENS["ac_per_seminar_hall"] + ict["computer_labs"] * DENS["ac_per_computer_lab"]
     for b in campus:
         if b["institution"] != "RVCE" and b["use"] == "academic":
             ratio = area_of(b) / rvce_acad_area
             for key, total in (("smart_board", ict["smart_boards"]), ("projector", ict["led_projectors"]),
-                               ("desktop", ict["desktops"]), ("wifi_ap", ict["wifi_access_points"])):
+                               ("desktop", ict["desktops"]), ("wifi_ap", ict["wifi_access_points"]),
+                               ("split_ac", rvce_acad_acs)):
                 add(b["inventory"], key, round(total * ratio), "RV University: RVCE density per m2 transferred (no public count)")
+            if b["floors"] >= 4:
+                add(b["inventory"], "lift", 1, "Declared: one passenger lift per RV University block of four or more floors (count not published)")
 
     # --- calibration to the April 2024 bill ---------------------------------------------
     meter = facts["meter"]

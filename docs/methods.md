@@ -57,11 +57,12 @@ This file lists every model in Rakshak v2, the source it comes from, and what is
 **Counts.**
 - **Documented (NAAC SSR 2024):** 122 classrooms, 95 smart boards, 27 projectors, 14 seminar halls, 155 labs (73 computer labs), 2,499 desktops, 11 servers + 1 HPC, 140 Wi-Fi access points, 9 lifts, and 1,185 + 95 hostel rooms. These are shared between buildings by floor area, with computer labs weighted towards computing-named buildings.
 - **Lighting:** the lumen method, at NBC recommended illuminance (classrooms 300 lux; values for other spaces declared), UF 0.6 and MF 0.8.
-- **Declared densities**, each shown as "Declared" in the twin: fans per 10 m², ACs in seminar halls, computer labs, offices and library, two geysers per hostel floor, one pump per hostel block.
+- **Declared densities**, each shown as "Declared" in the twin: fans per 10 m², ACs in seminar halls, computer labs, offices and library, two geysers per hostel floor, one pump per hostel block. RV University blocks (not on RVCE's meter) take RVCE's per-m² densities for teaching equipment and ACs, plus one declared lift per block of four or more floors.
+- **Flexible equipment unit by unit.** Each building's ACs and geysers are simulated as individual units, one per running unit of the calibrated average (54 installed ACs × usage factor 0.23 ≈ 12 running units). Each unit has its own controller: its own under-frequency relay setting (edge, spread over 49.45–49.80 Hz), its own pre-armed RoCoF (hybrid), its own restart delay and thermal state. A controller can therefore pause some of a building's units and not others; the building card shows how many are paused or restarting and each unit's setting.
 
 **Essential circuit.**
 - **Always on the UPS/generator-backed circuit:** smart boards, projectors, servers, Wi-Fi, lifts, water pumps, emergency exit signs and CCTV in every building, research freezers (Biotechnology, Chemical Engineering), and everything in the Medical Centre (OSM way 695545711).
-- **Sizing check:** RVCE documents 980 kVA of generators (784 kW at 0.8 pf); the essential connected load is 87 kW.
+- **Sizing check:** RVCE documents 980 kVA of generators (784 kW at 0.8 pf); the essential connected load is 92 kW (33 kW running on average).
 - **Protected feeder:** the Medical Centre is never placed in an AUFLS block.
 
 **Calibration to the meter.** RVCE's BESCOM bill for April 2024 (NAAC Cr. 7.1.2 File 2) gives:
@@ -70,7 +71,7 @@ This file lists every model in Rakshak v2, the source it comes from, and what is
 - rooftop solar used on campus 51,680 kWh;
 - contract demand 740 kVA, recorded maximum demand 566 kVA.
 
-The campus consumed 311,250 kWh, a 432 kW average. One usage factor u = 0.233 (the average fraction of installed equipment running) makes the inventory reproduce it. It is one parameter fitted to one month, so it is a calibration, not a validation.
+The campus consumed 311,250 kWh, a 432 kW average. One usage factor u = 0.228 (the average fraction of installed equipment running; servers, network, fridges, exit signs, CCTV and research freezers run all the time) makes the inventory reproduce it. It is one parameter fitted to one month, so it is a calibration, not a validation.
 
 The implied intensity is about 35 kWh/m²/yr, a third of the BEE institute benchmark that the earlier version used. We assume the hostels are on the same HT connection.
 
@@ -84,6 +85,7 @@ The implied intensity is about 35 kWh/m²/yr, a third of the BEE institute bench
   - under AUFLS alone, the whole RVCE feeder trips: all non-protected buildings lose grid supply and keep only their essential circuits on the generators;
   - under NP-MRD and the hybrid, no campus block loses supply;
   - the Medical Centre supplied in every case.
+- **Every building, every frame** (`python -B benchmarks/building_audit.py`, table in `docs/buildings.md`): for six policies at five loss sizes, each RVCE building is amber only while one of its units is paused, draws only its essential circuits when cut, and is never more paused than it has units; tenants are never paused, the Medical Centre is never interrupted, and an edge unit trips only if frequency reached its setting.
 
 ## Frequency thresholds and recovery
 
@@ -102,7 +104,7 @@ With no protection nothing disconnects any load, so every building stays supplie
 - **Operator restoration** of AUFLS feeders (`FleetSimulator._restore_staged`):
   - waits until reserves are deployed and frequency has been ≥ 49.90 Hz with |RoCoF| < 0.1 Hz/s for 10 s;
   - recloses in steps of ≤ 1 % of load every 2 s, last stage first, pausing below 49.90 Hz.
-- **RVCE feeder:** the region's stage-1 share is restored step by step, and the breaker closes when that reaches the load RVCE draws on reclosing. This avoids a frequency step from reclosing a block that is large relative to the modelled area.
+- **RVCE feeder:** the region's stage-1 share is restored step by step, and the RVCE breaker closes last, once the whole share is back. RVCE's load at the trip is held while its air conditioners restart after their compressor lockout, so neither the reclosure nor the restart moves frequency. At grid scale one campus is negligible; counting its restart at the twin's scale (where the campus is about 40 % of the modelled area) would mimic a new disturbance.
 - **Rakshak restoration (NP-MRD, hybrid):** while reserves are still on their way, the controller keeps frequency just above AUFLS with the least relief (floor 49.40 + m + 0.05 Hz). Once frequency has returned to the normal band (≥ 49.90 Hz), it reconnects appliances only while frequency is in the band, keeping the predicted dip (restart surge included) within 0.10 Hz of it. At least one appliance is allowed per step, so large single loads are not stranded.
 - **Replay length:** the twin's replays run for 360 s, against 270 s in the experiments, so the full recovery is visible. Paused air conditioners may only restart after their 180 s lockout.
 - **Restart dispersion:** after a supply interruption, compressor appliances restart after their lockout plus a per-building delay of up to 120 s (3–5 min in total).
