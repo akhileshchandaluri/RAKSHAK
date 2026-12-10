@@ -50,6 +50,8 @@ Then open http://127.0.0.1:8000. The app has five views:
 - **Results:** the paper's experiments and calibration.
 - **Methods:** every model's source and assumptions.
 
+After updating (`git pull`), stop the server (Ctrl+C) and start it again so the new simulation code is loaded. The page gives every app file a versioned address, so a normal reload picks up the new code; if a browser still shows an older page from before this change, reload once with Ctrl+Shift+R.
+
 Every replay records the controller's decisions. Click a marker on the timeline to open the decision explainer: what was measured, what was predicted, how much relief was needed, and why those appliances were chosen.
 
 The 3D scene has two looks, switchable from the **Photoreal / Model** chip:
