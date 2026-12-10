@@ -29,7 +29,21 @@ export class Replay {
       if (i % CHECKPOINT_EVERY === 0) this.checkpoints.push(state.slice());
     });
     this.campusIndex = new Map(data.buildings.filter((b) => b.campus_id != null).map((b, k) => [b.i, k]));
+    // Flexible units per campus building (index as campus_ids): paused by the policy, and
+    // restarting after an outage (compressor delay). One array per frame, copied on change.
+    const nc = data.campus_ids?.length || 0;
+    let q = new Uint16Array(2 * nc);
+    this.unitsAt = this.frames.map((frame) => {
+      if (frame.q) { q = q.slice(); for (const [k, p, w = 0] of frame.q) { q[2 * k] = p; q[2 * k + 1] = w; } }
+      return q;
+    });
   }
+
+  /** Flexible units of campus building k (index in campus_ids) paused at time t. */
+  pausedUnits(t, k) { return this.unitsAt[this.frameIndex(t)][2 * k] ?? 0; }
+
+  /** Flexible units of campus building k still in their restart delay after an outage. */
+  restartingUnits(t, k) { return this.unitsAt[this.frameIndex(t)][2 * k + 1] ?? 0; }
 
   frameIndex(t) {
     const dt = this.data.frame_dt;

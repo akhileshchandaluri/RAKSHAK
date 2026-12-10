@@ -79,6 +79,7 @@ export function renderMethods(root) {
     <li>The OpenStreetMap outline covers the whole RV educational campus (about 49 acres); RVCE's own documents give 16.85 acres. Each building records its institution.</li>
     <li>Equipment counts without a public figure (fans per 10 m², ACs, geysers, pumps, server ratings) are declared and marked "declared" in each building card. Demand uses the April 2024 average; time of day changes lighting only.</li>
     <li>RVCE has one 11 kV connection, modelled as one feeder on AUFLS stage 1 (assumption); a stage-1 trip disconnects the whole campus except the protected Medical Centre. For frequency, the stage still delivers the scheme&rsquo;s 5 % share (nationally spread over many feeders). RVCE counts as one customer and enrols its ACs and geysers; essential equipment is never a candidate.</li>
+    <li>ACs and geysers are simulated unit by unit (one per running unit of the calibrated average), each with its own relay setting, pre-armed trigger, restart delay and room or tank temperature, so a building can have some units paused and others running. Click a building to see its units and their settings.</li>
     <li>The 500 households are simulated and placed on the nearest real footprints.</li>
     <li>The option "campus on the AUFLS stage-1 feeder" is an assumption for the demonstration.</li>
     <li>In the model view, trees are placed where the satellite image is green; streetlights are drawn every 25 m along campus roads (spacing illustrative).</li>

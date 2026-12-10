@@ -417,8 +417,10 @@ class FleetSimulator:
         self._event(now, "feeder_restore", "Shared simulated operator permission: generation recovered and stable for 10 s")
 
     def _restart_offset(self, building, device):
-        """Deterministic per-building restart delay in [0, outage_restart_spread_s)."""
-        h = (building.idx * 2654435761 + sum(map(ord, device.key)) * 40503) % 1000
+        """Deterministic per-appliance restart delay in [0, outage_restart_spread_s). Campus units
+        (``ac_07``) add their unit number so units of one building restart at different times."""
+        unit = int(device.key.rsplit("_", 1)[1]) if device.key.rsplit("_", 1)[-1].isdigit() else 0
+        h = (building.idx * 2654435761 + sum(map(ord, device.key)) * 40503 + unit * 7919) % 1000
         return self.cfg.outage_restart_spread_s * h / 1000.0
 
     @staticmethod

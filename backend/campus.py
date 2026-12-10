@@ -68,10 +68,19 @@ def add_campus(fleet, BuildingAgent, SimulatedDevice, ac_share=None):
             if item["running"] <= 0:
                 continue
             spec = device_spec(item, b)
-            # Flexible devices use the catalog keys ("ac", "heater") so the thermal model and
-            # comfort ordering apply to them as to household appliances.
-            key = spec["catalog_key"] if spec["tier"] == 2 else item["key"]
-            agent.devices[key] = SimulatedDevice(key, item["running"], user_wants=True, spec=spec)
+            if spec["tier"] != 2:
+                agent.devices[item["key"]] = SimulatedDevice(item["key"], item["running"], user_wants=True, spec=spec)
+                continue
+            # Flexible equipment (split ACs, geysers) is modelled unit by unit: one device per
+            # running unit (the calibrated average, so a building with 12.4 ACs running has 12
+            # units of 1.03 each), each with its own controller: its own trip threshold, restart
+            # delay and thermal state. A controller can then pause some of a building's units
+            # rather than all of them. Keys carry the catalog key ("ac_01", "heater_03") and the
+            # spec keeps catalog_key, so the thermal model and comfort ordering still apply.
+            units = max(1, round(item["running"]))
+            for u in range(units):
+                key = f"{spec['catalog_key']}_{u + 1:02d}"
+                agent.devices[key] = SimulatedDevice(key, item["running"] / units, user_wants=True, spec=spec)
         agent.essential_building = bool(b.get("essential_building"))
         # One HT connection: every RVCE building is the same customer, and the institution
         # enrols its flexible equipment. Tenants and shops are separate and not enrolled.

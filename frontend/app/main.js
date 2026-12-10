@@ -203,15 +203,51 @@ function campusNow(b) {
   if (!meta) return null;
   const s = r.stateAt(player.t)[meta.i];
   const k = r.data.campus_ids.indexOf(b.id);
-  return { s, kw: r.frameAt(player.t).k[k] ?? 0, normal: r.frames[0].k[k] ?? 0, i: meta.i };
+  return { s, kw: r.frameAt(player.t).k[k] ?? 0, normal: r.frames[0].k[k] ?? 0, i: meta.i, meta,
+    paused: r.pausedUnits(player.t, k), restarting: r.restartingUnits(player.t, k), units: meta.units || [],
+    blackout: !!r.frameAt(player.t).x };
 }
 
-/** Whether one inventory line is running in building state s. */
-function itemStatus(item, s, essentialBuilding) {
+/** Whether one inventory line is running in building state s (n: units paused / modelled). */
+function itemStatus(item, s, essentialBuilding, n) {
   if (s === 2) return ["off", "Off"];
   if (s === 3) return item.essential ? ["dg", "On · UPS/DG"] : ["off", "Off"];
-  if (s === 1 && item.flexible) return ["paused", "Paused"];
+  if (item.flexible && n && n.units.length) {
+    const units = n.units.length;
+    if (n.paused) return ["paused", `${n.paused} of ${units} running paused`];
+    if (n.restarting) return ["restart", `${n.restarting} of ${units} restarting`];
+    return ["on", "On"];
+  }
   return ["on", essentialBuilding || item.essential ? "On · protected" : "On"];
+}
+
+/** How this building responds in the scenario that is loaded: the setting each of its units acts on. */
+function responseHtml(r, b, n) {
+  const sc = r.data.scenario, rules = r.data.rules || {}, units = n.units;
+  const stage1 = (r.data.aufls_stages_hz || [49.4])[0];
+  const feeder = b.essential_building ? "It is on a protected supply that AUFLS never opens."
+    : sc.campus_aufls_stage1 ? `It is on RVCE's 11 kV feeder, which the AUFLS relay opens at ${stage1} Hz (stage 1); essential circuits (${fmtKw(b.essential_kw)}) then run on UPS/DG.`
+    : "RVCE's feeder is not on an AUFLS stage in this run.";
+  const kind = (u) => (u.type === "ac" ? "AC" : u.type === "heater" ? "geyser" : u.type);
+  const installed = (b.inventory || []).filter((it) => it.flexible).reduce((a, it) => a + it.count, 0);
+  const nUnits = units.length ? `${units.length} ${kind(units[0])} unit${units.length > 1 ? "s" : ""} running on average (${units[0].kw} kW each; ${installed} installed)` : "";
+  let own = "";
+  if (b.use === "tenant" || b.use === "shop") own = "A separate customer, not enrolled: Rakshak never pauses its appliances.";
+  else if (b.essential_building) own = "All of its equipment is essential and is never paused.";
+  else if (!units.length) own = "It has no flexible appliances (ACs or geysers), so Rakshak has nothing to pause here.";
+  else if (sc.mode === "none") own = `${nUnits}: no controller acts on them in this run.`;
+  else if (sc.mode === "ufls") own = `${nUnits}: not controlled in this run; only the feeder relay acts.`;
+  else if (sc.mode === "rakshak") own = `${nUnits}: paused by the fixed rule when frequency falls to ${rules.rule_hz} Hz, in proportion to the drop; restored once frequency is back above ${rules.reconnect_hz} Hz.`;
+  else if (sc.mode === "np_mrd") own = `${nUnits}: candidates for the central controller, which pauses the fewest units that keep the predicted dip above ${rules.npmrd_floor_hz} Hz.`;
+  else if (sc.mode === "edge") own = `${nUnits}, each with its own under-frequency relay: ` +
+    units.map((u) => `${u.key.replace("_", " ")} ${u.trip_hz?.toFixed(2)} Hz`).join(", ") + `. Each reconnects after frequency is back above ${rules.reconnect_hz} Hz and a random hold.`;
+  else if (sc.mode === "hybrid") {
+    const armed = units.filter((u) => u.armed_rocof != null);
+    own = `${nUnits}. Pre-armed before the event: ` + (armed.length
+      ? armed.map((u) => `${u.key.replace("_", " ")} trips if RoCoF ≤ ${u.armed_rocof.toFixed(2)} Hz/s`).join(", ") + (armed.length < units.length ? `; ${units.length - armed.length} not armed (central control only)` : "")
+      : "none armed (central control only)") + ".";
+  }
+  return `<div class="respond"><b>How it responds in this run.</b> ${own} ${feeder}</div>`;
 }
 
 const noLoad = (b) => b.use === "construction" || b.use === "shelter";
@@ -332,12 +368,17 @@ function renderBuilding(hit) {
   const r = S.current[0];
   const state = r.stateAt(player.t);
   if (hit.kind === "campus") {
-    const b = hit.building, n = campusNow(b) || { s: 0, kw: 0, normal: 0 };
+    const b = hit.building, n = campusNow(b) || { s: 0, kw: 0, normal: 0, paused: 0, restarting: 0, units: [], meta: null };
     const eq = S.campus.equipment.items;
     const status = noLoad(b) ? ["noload", b.use === "shelter" ? "Open canopy · no electrical load" : "Under construction · no electrical load"]
-      : b.essential_building && n.s === 0 ? ["essential", "Protected building · never cut · essential supply"] : STATUS[n.s];
+      : b.essential_building && n.s === 0 ? ["essential", "Protected building · never cut · essential supply"]
+      : n.blackout && n.s === 2 ? ["open", "No supply · grid collapsed (blackout)"]
+      : n.blackout && n.s === 3 ? ["protected", "Grid collapsed · essential circuits on UPS / generator"]
+      : n.s === 1 ? ["curtailed", `Grid supplied · ${n.paused} of ${n.units.length} running ${n.units[0]?.type === "heater" ? "geysers" : "ACs"} paused`]
+      : n.s === 0 && n.restarting ? ["", `Supplied from the grid · ${n.restarting} ${n.units[0]?.type === "heater" ? "geyser" : "AC"}${n.restarting > 1 ? "s" : ""} restarting after the outage (compressor delay)`]
+      : STATUS[n.s];
     const rows = (b.inventory || []).slice().sort((x, y) => y.count * y.watts - x.count * x.watts).map((it) => {
-      const spec = eq[it.key], [cls, label] = itemStatus(it, n.s, b.essential_building);
+      const spec = eq[it.key], [cls, label] = itemStatus(it, n.s, b.essential_building, n);
       const tag = it.essential ? '<span class="tag ess">essential</span>' : it.flexible ? '<span class="tag flex">flexible</span>' : "";
       return `<tr><td>${esc(spec.name)} ${tag}<div class="src"><a href="${esc(spec.url || "#")}" target="_blank" rel="noopener" title="${esc(spec.source)}">${esc(spec.evidence)}: ${esc(spec.source.slice(0, 70))}${spec.source.length > 70 ? "…" : ""}</a>
         · ${esc(it.basis.split(";")[0])}</div></td>
@@ -354,6 +395,7 @@ function renderBuilding(hit) {
         <dt>Floors</dt><dd>${b.floors} · ${b.height_m} m (${b.floors_source === "assumed" ? "assumed" : "OpenStreetMap"})</dd>
         ${rooms ? `<dt>Spaces</dt><dd>${esc(rooms)}</dd>` : ""}
         ${b.solar_kwp ? `<dt>Rooftop solar</dt><dd>${b.solar_kwp} kW of the 500 kW campus system</dd>` : ""}</dl>
+      ${noLoad(b) || !n.meta ? "" : responseHtml(r, b, n)}
       ${rows ? `<table class="equip"><thead><tr><th>Equipment</th><th>Installed</th><th>Rating</th><th>Now</th></tr></thead><tbody>${rows}</tbody></table>` :
         '<p class="note">Under construction: no electrical load.</p>'}
       <p class="note">${esc(b.energy_basis || "")}. Usage factor ${S.campus.summary.calibration.usage_factor} (fraction of installed equipment running on average)
