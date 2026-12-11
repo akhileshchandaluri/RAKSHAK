@@ -159,20 +159,21 @@ with zipfile.ZipFile(OUT / "body.docx") as z: z.extractall(work)
 doc = (work / "word/document.xml").read_text()
 
 # cover page from the filled template (body content up to its sectPr), plus its logo relationship
-tdoc = (HERE / "tpl_filled/word/document.xml").read_text()
+TZ = zipfile.ZipFile(TPL)
+tdoc = TZ.read("word/document.xml").decode()
 cover = re.search(r"<w:body>(.*)<w:sectPr", tdoc, re.S).group(1)
 cover = cover[:cover.rfind("</w:tbl>") + 8]          # the template's trailing blank pages are dropped
 rep_on = cover.index(">REPORT ON")
 p_start = cover.rfind("<w:p ", 0, rep_on); prev_end = cover.rfind("</w:p>", 0, p_start); prev_start = cover.rfind("<w:p ", 0, prev_end)
 if "<w:t" not in cover[prev_start:prev_end]:             # one empty spacer less above "REPORT ON"
     cover = cover[:prev_start] + cover[prev_end + 6:]
-trels = (HERE / "tpl_filled/word/_rels/document.xml.rels").read_text()
+trels = TZ.read("word/_rels/document.xml.rels").decode()
 logo_rid = re.search(r'Id="(rId\d+)"[^>]*Target="media/image1.png"', trels) or re.search(r'Target="media/image1.png"[^>]*Id="(rId\d+)"', trels)
 logo_rid = logo_rid.group(1)
 rels = (work / "word/_rels/document.xml.rels").read_text()
 rels = rels.replace("</Relationships>", '<Relationship Id="rIdCoverLogo" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/cover_logo.png"/></Relationships>')
 (work / "word/_rels/document.xml.rels").write_text(rels)
-shutil.copy(HERE / "tpl_filled/word/media/image1.png", work / "word/media/cover_logo.png")
+(work / "word/media/cover_logo.png").write_bytes(TZ.read("word/media/image1.png"))
 cover = cover.replace(f'r:embed="{logo_rid}"', 'r:embed="rIdCoverLogo"')
 # the cover is its own section (no header/footer via titlePg of the main section); page numbers start at 0
 troot = re.search(r"<w:document [^>]*>", tdoc).group(0)

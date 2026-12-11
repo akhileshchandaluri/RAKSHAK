@@ -23,6 +23,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "backend"))
 
 import matplotlib
+import matplotlib.text
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
@@ -55,6 +56,7 @@ plt.rcParams.update({
     "pdf.fonttype": 42,
 })
 COL = 3.45  # IEEE single-column width (in)
+PLAIN_MODE = False  # set by --plain
 
 
 WORDS = {"0": "Zero", "1": "One", "2": "Two", "3": "Three", "4": "Four", "5": "Five", "6": "Six",
@@ -110,7 +112,10 @@ def fig_predict(gain):
     ax.text(delay + 0.15, 49.98, "relief\napplied", va="top", fontsize=6, color=INK2)
     ax.set_xlim(0, 20); ax.set_ylim(49.02, 50.03)
     ax.set_xlabel("time after the contingency (s)"); ax.set_ylabel("predicted frequency (Hz)")
-    ax.legend(loc="upper right", bbox_to_anchor=(1.0, 0.86))
+    if PLAIN_MODE:
+        ax.legend(loc="lower center", bbox_to_anchor=(0.5, 1.0), ncol=3, fontsize=6)
+    else:
+        ax.legend(loc="upper right", bbox_to_anchor=(1.0, 0.86))
     save(fig, "predict")
     return {"PredRelief": f"{relief * 100:.2f}", "PredBase": f"{base:.3f}", "PredReached": f"{reached:.3f}"}
 
@@ -271,7 +276,7 @@ def fig_hil(hil):
             colors = [COLORS[p] for p, _ in order]
             ax.bar(x + (k - 0.5) * 0.4, vals, 0.36, color=colors, alpha=0.55 if k == 0 else 1.0,
                    hatch=["////" if c == "extreme" else "" for _, c in order], edgecolor="white", linewidth=0.3)
-        ax.set_xticks(x, labels, fontsize=5.8)
+        ax.set_xticks(x, labels, fontsize=5.0 if PLAIN_MODE else 5.8)
         ax.set_ylabel(ylabel); ax.set_title(f"{tag} {title}")
         ax.grid(axis="x", visible=False)
     from matplotlib.patches import Patch
@@ -536,11 +541,50 @@ def hil_run_macros(rows):
     return out
 
 
+PLAIN = [("NP-MRD\nnominal", "Predictive\nnominal"), ("NP-MRD\nextreme", "Predictive\nextreme"),
+         ("Hybrid\nnominal", "Pre-armed\nnominal"), ("Hybrid\nextreme", "Pre-armed\nextreme"),
+         ("minimum relief $R^*$", "minimum relief"), ("$2R^*$ (over-relief)", "twice the minimum"),
+         ("target 49.45 Hz (stage 1 + margin $m$)", "target 49.45 Hz"),
+         ("textbook $K_m$ = 0.95", "textbook governor response"),
+         ("calibrated $K_m$ = 0.15", "calibrated to the Indian events"),
+         ("margin $m$ above 49.40 Hz (Hz)", "safety margin (Hz)"),
+         ("nadir-fitted", "fitted to lowest frequency"), ("trajectory-fitted", "fitted to whole curve"),
+         ("Hybrid (pre-armed)", "Rakshak pre-armed"), ("NP-MRD (both predictors)", "Rakshak predictive"),
+         ("NP-MRD", "Rakshak predictive"), ("Hybrid", "Rakshak pre-armed"),
+         ("Threshold heuristic", "Simple threshold rule"), ("Heuristic", "Threshold"),
+         ("simulated COI nadir", "simulated lowest frequency"), ("predicted nadir", "predicted lowest frequency"),
+         ("reported nadir", "reported lowest"), ("nadir", "lowest frequency"), ("COI frequency", "frequency"),
+         ("IEGC band", "normal band"), ("contingency $P_k$", "generation lost"),
+         ("trigger RoCoF", "trip setting: rate of fall"), ("stage 1 + margin $m$", "stage 1 + safety margin"),
+         ("margin $m$", "safety margin")]
+
+
+def plain_labels():
+    """Swap research terms for everyday ones in every text drawn (labels, legends, ticks, notes)."""
+    global OUT, PLAIN_MODE
+    PLAIN_MODE = True
+    OUT = OUT / "plain"
+    OUT.mkdir(parents=True, exist_ok=True)
+    SHORT.update(rakshak="Threshold", np_mrd="Predictive", hybrid="Pre-armed")
+    set_text = matplotlib.text.Text.set_text
+
+    def plain(self, s):
+        if isinstance(s, str):
+            for a, b in PLAIN:
+                s = s.replace(a, b)
+        return set_text(self, s)
+    matplotlib.text.Text.set_text = plain
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--results", default=str(RES / "paper"))
     parser.add_argument("--skip-sim", action="store_true", help="skip figures that rerun the simulator")
+    parser.add_argument("--plain", action="store_true",
+                        help="plain-language labels for the EL report and poster, written to figures/plain")
     args = parser.parse_args()
+    if args.plain:
+        plain_labels()
     OUT.mkdir(exist_ok=True)
     summary = json.loads((Path(args.results) / "summary.json").read_text())
     calibration = json.loads((RES / "calibration.json").read_text())
@@ -574,6 +618,9 @@ def main():
         fig_hil(hil)
         extra.update(hil_macros(hil))
         extra.update(hil_run_macros(read_csv(hil_dir / "E7.csv")))
+    if args.plain:
+        print("plain figures written to", OUT)
+        return
     write_macros(summary, calibration, extra)
     print("figures and results.tex written")
 

@@ -7,16 +7,16 @@
   lab/.style={font=\scriptsize, text=inkgrey},
   lane/.style={draw=none, fill=black!4, rounded corners=3pt}]
 % lane 1: before the event
-\node[box] (model) {Calibrated SFR model\\$K_m$, $T_R$, $H$};
-\node[key2, right=0.45cm of model] (ladder) {Ladder of $P_k$\\minimum relief $R_k$};
-\node[key2, right=0.45cm of ladder] (sets) {Nested sets $\mathcal{S}_k$\\trigger $\theta_k$};
-\node[box, right=0.45cm of sets] (arm) {Arming broadcast\\every 1~s};
-\node[box, right=0.45cm of arm] (dev) {Appliance controller\\local RoCoF relay};
+\node[box] (model) {Frequency model\\tuned to India};
+\node[key2, right=0.45cm of model] (ladder) {What-if list:\\losses of 1--30\%};
+\node[key2, right=0.45cm of ladder] (sets) {Appliances set\\for each loss size};
+\node[box, right=0.45cm of sets] (arm) {Arming message\\every 1~s};
+\node[box, right=0.45cm of arm] (dev) {Smart plug or AC\\trips on its own};
 % lane 2: during the event
-\node[box, below=0.95cm of model] (meas) {Frequency stream\\20 samples/s};
-\node[key, right=0.45cm of meas] (obs) {Swing-equation\\deficit $\hat{P}$};
-\node[key, right=0.45cm of obs] (pred) {Predict nadir,\\find minimum $R^\ast$};
-\node[key, right=0.45cm of pred] (ks) {Customer-first\\covering knapsack};
+\node[box, below=0.95cm of model] (meas) {Frequency readings\\20 per second};
+\node[key, right=0.45cm of meas] (obs) {Estimate the\\power shortfall};
+\node[key, right=0.45cm of obs] (pred) {Predict the dip,\\find least relief};
+\node[key, right=0.45cm of pred] (ks) {Pick appliances,\\fewest homes first};
 \node[box, right=0.45cm of ks] (ch) {Command channel\\delay, loss};
 % grid and protection
 \path let \p1 = (meas.west), \p2 = (ch.east) in
@@ -24,8 +24,8 @@
   (grid) at ($(meas.west)!0.5!(ch.east) + (0,-1.75)$) {Power system: generators, distribution feeders and customers' appliances};
 \node[box, text width=3.3cm, below=0.55cm of grid.south east, anchor=north east] (aufls) {AUFLS relays (backstop)\\49.4, 49.2, 49.0, 48.8 Hz};
 \begin{scope}[on background layer]
-\node[lane, fit=(model)(dev), inner sep=5pt, label={[lab, anchor=south west]north west:Before the event: planning every 60 s}] {};
-\node[lane, fit=(meas)(ch), inner sep=5pt, label={[lab, anchor=south west]north west:During the event: NP-MRD every 0.5 s}] {};
+\node[lane, fit=(model)(dev), inner sep=5pt, label={[lab, anchor=south west]north west:Before the event: pre-armed mode plans every 60 s}] {};
+\node[lane, fit=(meas)(ch), inner sep=5pt, label={[lab, anchor=south west]north west:During the event: predictive controller every 0.5 s}] {};
 \end{scope}
 \draw[->] (model) -- (ladder); \draw[->] (ladder) -- (sets); \draw[->] (sets) -- (arm); \draw[->] (arm) -- (dev);
 \draw[->] (meas) -- (obs); \draw[->] (obs) -- (pred); \draw[->] (pred) -- (ks); \draw[->] (ks) -- (ch);

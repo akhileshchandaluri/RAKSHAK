@@ -2,7 +2,7 @@
 import re, sys, shutil, os, zipfile
 
 SRC, OUT = sys.argv[1], sys.argv[2]   # unpacked template dir, output unpacked dir
-TITLE = "Rakshak: Pausing Appliances Instead of Feeders – Nadir-Predictive Load Relief with an RVCE Campus Twin"
+TITLE = "Rakshak: Pausing Appliances Instead of Feeders – A Campus Digital Twin for Smarter Load Shedding"
 HEADER = "Rakshak: Pausing Appliances Instead of Feeders"
 THEME = "SDG 11: Sustainable Cities and Communities"
 STUDENTS = [("1RV24CI073", "Naga Venkata Akhilesh Chandaluri", "AIML"),

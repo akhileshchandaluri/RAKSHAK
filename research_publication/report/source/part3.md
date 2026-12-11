@@ -1,200 +1,201 @@
 # 7. Results and Discussion
 
-## 7.1 Experimental design
+## 7.1 How we tested
 
-[[tab:experiments]] lists the seven experiments. E1 to E5 use the 500-building area of Section 5.3. Each run simulates 270 s with a step loss at 5 s (at 40 s in E7), and runs are paired on seed: a seed fixes enrollment, ownership and use, so every policy faces the same homes. The intervals reported below describe this modelled variation only, not uncertainty about a real grid.
+[[tab:experiments]] lists the seven tests. Tests 1 to 5 use the 500-building neighbourhood of Section 5.3. Each run simulates 270 s, with the power station tripping at 5 s (at 40 s in Test 7). Every method is run on the same homes for each seed, so differences come from the method and not from luck. The confidence intervals below describe variation within the simulation, not uncertainty about a real grid.
 
-: TAB:experiments| Experiments carried out
+: TAB:experiments| Tests carried out
 
-| No. | Question | Factors | Runs |
+| No. | Question | What was varied | Runs |
 |:---:|:-----------|:-------------------------|:----:|
-| E1 | Main comparison | 5 policies × H ∈ {5, 3, 2} s × loss ∈ {2, 3.5, 5} % × enrollment ∈ {25, 50, 100} % × 10 seeds | 1,350 |
-| E2 | Command delay and loss | NP-MRD and hybrid × latency 0 to 2 s (jitter half the latency) × packet loss {0, 20, 40} % | 300 |
-| E3 | Protection margin | NP-MRD with margin m from 0 to 0.30 Hz | 70 |
-| E4 | Inertia error | NP-MRD with the inertia estimate off by −30 % to +30 % | 50 |
-| E5 | Textbook governor | 4 policies, K~m~ = 0.95, losses of 10 % and 18 % | 100 |
-| E6 | Network model | IEEE 39-bus in ANDES: 3 locations × 3 sizes × H ∈ {5, 3} s; 6 policy variants | \NetRuns{} |
-| E7 | HIL testbed channel | Nominal and extreme channels, 5 policies, 2 sizes, 10 seeds | 140 |
+| 1 | Main comparison | 5 methods × inertia 5, 3, 2 s × loss 2, 3.5, 5 % × 25, 50, 100 % of homes taking part × 10 seeds | 1,350 |
+| 2 | Slow and lossy network | Predictive and pre-armed × delay 0 to 2 s × 0, 20, 40 % of messages lost | 300 |
+| 3 | Safety margin | Predictive controller with margins from 0 to 0.30 Hz | 70 |
+| 4 | Wrong inertia estimate | Predictive controller with inertia estimate 30 % too low to 30 % too high | 50 |
+| 5 | Textbook governors | 4 methods with the textbook governor response, losses of 10 % and 18 % | 100 |
+| 6 | Standard grid model | IEEE 39-bus in ANDES: 3 locations × 3 sizes × inertia 5, 3 s; 6 controller versions | \NetRuns{} |
+| 7 | Testbed's slow network | Normal and very slow network, 5 methods, 2 sizes, 10 seeds | 140 |
 
-The metrics are: **customers interrupted**, counting a customer once if any of its appliances was paused or its feeder opened; **AUFLS stages** operated; **households disconnected** by AUFLS; **critical energy not served** (energy that medical and essential loads did not receive); the frequency **nadir**; **deferred energy**; and **comfort violation** in degree-minutes.
+We measured: **customers interrupted**, counting a customer once if any appliance was paused or its feeder was switched off; **AUFLS stages** that operated; **households disconnected** by AUFLS; **essential energy not served** to medical and essential loads; the **lowest frequency** reached; **deferred energy**; and **discomfort** in degree-minutes.
 
-## 7.2 Main comparison (E1)
+## 7.2 Main comparison (Test 1)
 
-[[tab:main]] gives the means over all \CasesMain{} cases of E1 (\RunsMain{} runs). NP-MRD interrupted \RatioAuflsNp{} times fewer customers than AUFLS alone and \RatioHeurNp{} times fewer than the threshold heuristic. Paired on seed over all cases, it changed the number of customers interrupted by \CustNpVsAufls{} relative to AUFLS (95 % interval \CustNpVsAuflsLo{} to \CustNpVsAuflsHi{}, Wilcoxon p = \CustNpVsAuflsP{}) and by \CustNpVsHeur{} relative to the heuristic (\CustNpVsHeurLo{} to \CustNpVsHeurHi{}, p = \CustNpVsHeurP{}). AUFLS operated in \StageCasesNpmrd{} of the \CasesMainRuns{} NP-MRD runs and in \StageCasesHybrid{} of the hybrid runs, against \StageCasesAufls{} runs for AUFLS only.
+[[tab:main]] gives the averages over all \CasesMain{} cases of Test 1 (\RunsMain{} runs). Rakshak's predictive controller interrupted \RatioAuflsNp{} times fewer customers than AUFLS alone and \RatioHeurNp{} times fewer than the simple threshold rule. Comparing the same homes run by run, it reduced the customers interrupted by \CustNpVsAufls{} per event compared with AUFLS (95 % confidence interval \CustNpVsAuflsLo{} to \CustNpVsAuflsHi{}; Wilcoxon signed-rank test, p = \CustNpVsAuflsP{}). AUFLS operated in \StageCasesNpmrd{} of the \CasesMainRuns{} predictive-controller runs and in \StageCasesHybrid{} of the pre-armed runs, against \StageCasesAufls{} runs when AUFLS worked alone.
 
-: TAB:main| Means over all E1 runs. Cust.: customers interrupted; Stages: AUFLS stages operated; Disc.: households disconnected by AUFLS; ENS: critical energy not served
+: TAB:main| Averages over all Test 1 runs. Customers: customers interrupted; Stages: AUFLS stages operated; Households: households disconnected by AUFLS; Essential: essential energy not served
 
-| Policy | Cust. | Stages | Disc. | ENS (Wh) | Nadir (Hz) |
+| Method | Customers | Stages | Households | Essential (Wh) | Lowest frequency (Hz) |
 |:---|:---:|:---:|:---:|:---:|:---:|
 | AUFLS only | \CustAufls | \StagesAufls | \DiscAufls | \EnsAufls | \NadirAufls |
-| Threshold heuristic | \CustHeur | \StagesHeur | \DiscHeur | \EnsHeur | \NadirHeur |
+| Simple threshold rule | \CustHeur | \StagesHeur | \DiscHeur | \EnsHeur | \NadirHeur |
 | Edge relays | \CustEdge | \StagesEdge | \DiscEdge | \EnsEdge | \NadirEdge |
-| **NP-MRD** | **\CustNpmrd** | **\StagesNpmrd** | **\DiscNpmrd** | **\EnsNpmrd** | **\NadirNpmrd** |
-| Hybrid | \CustHybrid | \StagesHybrid | \DiscHybrid | \EnsHybrid | \NadirHybrid |
+| **Rakshak predictive** | **\CustNpmrd** | **\StagesNpmrd** | **\DiscNpmrd** | **\EnsNpmrd** | **\NadirNpmrd** |
+| Rakshak pre-armed | \CustHybrid | \StagesHybrid | \DiscHybrid | \EnsHybrid | \NadirHybrid |
 
-[[fig:traj]] shows why. For a 5 % loss at H = 3 s, AUFLS removes a whole stage of feeder load at 49.4 Hz, which is far more than the event needs and sends frequency well above the normal band. The threshold heuristic starts earlier, at 49.6 Hz, and sizes its relief from the frequency error, so it also takes more than needed and pauses appliances in many homes. Edge relays trip whichever appliances happen to have thresholds above the frequency reached, so the number of homes involved depends on how far frequency falls, not on how much relief is required. NP-MRD and the hybrid take only what the prediction requires and settle frequency just above the target until reserves arrive.
+[[fig:traj]] shows why. For a 5 % loss with an inertia of 3 s, AUFLS removes a whole stage of feeders at 49.4 Hz, far more than the event needs, and frequency shoots above the normal band. The threshold rule starts earlier, at 49.6 Hz, and also takes more than needed, so it pauses appliances in many homes. Self-tripping appliances switch off whenever frequency passes their setting, so the number of homes involved depends on how far frequency falls, not on how much relief is needed. Rakshak's two methods take only what the prediction asks for and hold frequency just above the target until the power stations catch up.
 
-![FIG:traj| Frequency after a 5 % loss at H = 3 s with the calibrated gain (seed 0). The grey band is the normal band of the Grid Code, 49.90 to 50.05 Hz.](img/trajectories.png){width=5.0in}
+![FIG:traj| Frequency after a 5 % loss with an inertia of 3 s (seed 0). The grey band is the normal band of the Grid Code, 49.90 to 50.05 Hz.](img/trajectories.png){width=5.0in}
 
-[[fig:customers]] breaks the result down by inertia and loss size at full enrollment. The number of customers interrupted under AUFLS is fixed by the size of the stage-1 block, whatever the event. Under NP-MRD it grows with the size of the event, and stays small because the knapsack concentrates the relief in the fewest customers, preferring those with the most running flexible load, such as apartment blocks.
+[[fig:customers]] breaks the result down by inertia and size of loss when every home takes part. Under AUFLS, the number of customers interrupted is fixed by the size of the stage 1 block, whatever the event. Under Rakshak it grows with the size of the event but stays small, because the controller concentrates the relief in a few customers with a lot of flexible load, such as apartment blocks.
 
-![FIG:customers| Customers interrupted per event at full enrollment (mean of 10 seeds). AUFLS interruptions are whole feeder blocks.](img/customers.png){width=6.9in}
+![FIG:customers| Customers interrupted per event when every home takes part (average of 10 seeds). H is the grid inertia. AUFLS interruptions are whole feeder blocks.](img/customers.png){width=6.9in}
 
-## 7.3 Command delay and packet loss (E2)
+## 7.3 Slow and lossy network (Test 2)
 
-[[fig:comm]] varies the one-way command latency and the packet loss at H = 3 s and a 5 % loss. Central NP-MRD keeps its advantage while the delay is short compared with the time it takes frequency to reach its nadir. Up to \NpBelowMaxLatency{} s of latency it kept frequency above 49.4 Hz in every run except those with \NpBelowLatency{} s latency and \NpBelowLoss{} % packet loss, where dropped commands let AUFLS operate (\NpBelowStages{} stages on average). At \WorstLatency{} s, the largest latency tested, its relief arrived after frequency had crossed 49.4 Hz in every seed; with \WorstLoss{} % loss it operated \WorstStagesNp{} AUFLS stages and interrupted \WorstCustNp{} customers on average. The hybrid's armed sets act within the local detection delay, whatever the channel does, so its central loop only refines. In no tested combination did AUFLS operate under the hybrid, and it interrupted at most \HyMaxCustComm{} customers on average.
+[[fig:comm]] delays central commands by 0 to 2 s and loses up to 40 % of them (inertia 3 s, 5 % loss). The predictive controller keeps its advantage while the delay is short compared with the few seconds frequency takes to reach its lowest point. Up to \NpBelowMaxLatency{} s of delay it kept frequency above 49.4 Hz in every run, except with \NpBelowLatency{} s delay and \NpBelowLoss{} % of messages lost, where lost commands let AUFLS operate (\NpBelowStages{} stages on average). At \WorstLatency{} s its relief always arrived too late; with \WorstLoss{} % loss it caused \WorstStagesNp{} AUFLS stage and interrupted \WorstCustNp{} customers on average. The pre-armed mode trips locally, whatever the network does. AUFLS never operated under it in any combination, and it interrupted at most \HyMaxCustComm{} customers on average.
 
-![FIG:comm| Effect of one-way command latency (jitter equal to half the latency) and packet loss on (a) customers interrupted and (b) AUFLS stages operated (H = 3 s, 5 % loss, 10 seeds).](img/communication.png){width=6.9in}
+![FIG:comm| Effect of command delay and lost messages on (a) customers interrupted and (b) AUFLS stages operated (inertia 3 s, 5 % loss, 10 seeds).](img/communication.png){width=6.9in}
 
-## 7.4 The extreme channel of the HIL testbed (E7)
+## 7.4 The air-conditioner testbed's slow network (Test 7)
 
-E7 replays the two channels reported by Oyefeso et al. [@oyefeso2024]. The contingency is placed at 40 s so that arming messages arrive as they would in normal operation. [[fig:hil]] shows the outcome. With the nominal channel, NP-MRD and the hybrid behave as in E1.
+Test 7 replays the two networks reported by Oyefeso et al. [@oyefeso2024]. The trip happens at 40 s, so that arming messages have arrived as they would in normal operation. [[fig:hil]] shows the outcome. With the normal network, both Rakshak methods behave as in Test 1.
 
-With the extreme channel, every central curtailment arrives 13 to 23 s after it was sent, so all of them expire and NP-MRD falls back to AUFLS alone: stage 1 operated in all \HilNPMRDExtremeLFiveRuns{} runs at each loss size, and \HilNPMRDExtremeLFiveDisc{} households lost supply. In a first run without the 5 s expiry, these late commands arrived in bursts after the nadir and paused far more appliances than the event needed; that is why curtailments now carry a time to live.
+With the very slow network, every central command arrives 13 to 23 s after it was sent, so all of them expire and the predictive controller can do nothing: stage 1 operated in all \HilNPMRDExtremeLFiveRuns{} runs at each loss size, and \HilNPMRDExtremeLFiveDisc{} households lost supply, the same as with AUFLS alone.
 
-The hybrid's arming had been delivered before the event and its trips are local. At a 3.5 % loss it kept frequency above 49.4 Hz in every run and interrupted \HilHybridExtremeLThreeCust{} customer on average, the same as on the nominal channel. At 5 % AUFLS operated in \HilHybridExtremeLFiveAuflsRuns{} of \HilHybridExtremeLFiveRuns{} runs, with nadirs of \HilHybridExtremeLFiveTripNadirMin{} to \HilHybridExtremeLFiveTripNadirMax{} Hz, just below the relay setting. The shortfall comes from the age of the arming plan. It was made 40 s before the event from the appliances that were running then, and some had cycled off since. On the nominal channel the central loop makes up the difference within a second; on the extreme channel it cannot. Schemes that act only locally do not depend on the channel at all: the threshold heuristic avoided AUFLS in every run, at \HilHeuristicLocalLFiveCust{} customers per event at a 5 % loss, against \HilHybridNominalLFiveCust{} for the hybrid on a working channel.
+The pre-armed mode had received its arming before the event, and its trips are local. At a 3.5 % loss it kept frequency above 49.4 Hz in every run and interrupted \HilHybridExtremeLThreeCust{} customer on average, as on the normal network. At 5 %, AUFLS operated in \HilHybridExtremeLFiveAuflsRuns{} of \HilHybridExtremeLFiveRuns{} runs, with lowest frequencies of \HilHybridExtremeLFiveTripNadirMin{} to \HilHybridExtremeLFiveTripNadirMax{} Hz, just below the relay setting. The reason is the age of the arming plan: it was made 40 s before the event from the appliances running then, and some air conditioners had since switched off on their thermostats. On the normal network the central controller fills that gap within a second; on the very slow network it cannot. Refreshing the plan more often is our clearest next step. The simple threshold rule, which also acts locally, avoided AUFLS in every run, but at \HilHeuristicLocalLFiveCust{} customers per event at a 5 % loss, against \HilHybridNominalLFiveCust{} for the pre-armed mode on a working network.
 
-![FIG:hil| Outcomes under the nominal and extreme channels of the HIL testbed (H = 3 s, full enrollment, 10 seeds). Light bars: 3.5 % loss; dark bars: 5 % loss; hatched: extreme channel.](img/hil_channel.png){width=6.9in}
+![FIG:hil| Results with the normal and very slow networks of the air-conditioner testbed (inertia 3 s, all homes taking part, 10 seeds). Light bars: 3.5 % loss; dark bars: 5 % loss; striped: very slow network.](img/hil_channel.png){width=6.9in}
 
-## 7.5 Network validation on the IEEE 39-bus system (E6)
+## 7.5 The standard 39-bus grid (Test 6)
 
-[[tab:network]] and [[fig:network]] give the results on the 39-bus system. AUFLS alone operated in \NetAuflsAufls{} of the 18 events, opening stage 1 at almost every load bus. The hybrid avoided AUFLS in all 36 of its runs (two predictor fits), never took frequency above 50.05 Hz, and used about \NetHyTrajOracle{} times the relief of the oracle. Its first local trips occurred \NetFirstTripMean{} s after the event on average and at most \NetFirstTripMax{} s.
+[[tab:network]] and [[fig:network]] give the results on the 39-bus grid. AUFLS alone operated in \NetAuflsAufls{} of the 18 events, at almost every load point. The pre-armed mode avoided AUFLS in all 36 of its runs (two ways of tuning its model), never pushed frequency above 50.05 Hz, and used about \NetHyTrajOracle{} times the relief of the ideal benchmark. Its first appliances tripped \NetFirstTripMean{} s after the event on average, and never later than \NetFirstTripMax{} s.
 
-: TAB:network| E6 results on the IEEE 39-bus system over 18 events per policy (3 locations, 3 sizes, 2 inertias)
+: TAB:network| Test 6 on the IEEE 39-bus grid, 18 events per method (3 locations, 3 sizes, 2 inertias)
 
-| Policy (predictor fit) | AUFLS runs | Lowest bus nadir (Hz) | Peak (Hz) | Runs above 50.05 Hz | Relief ÷ oracle |
+| Method (how its model was tuned) | Runs with AUFLS | Lowest frequency (Hz) | Highest frequency (Hz) | Runs above 50.05 Hz | Relief vs ideal |
 |:---|:---:|:---:|:---:|:---:|:---:|
 | No action, no relays | – | \NetNoneMinNadir | – | – | – |
 | AUFLS only | \NetAuflsAufls | \NetAuflsMinNadir | \NetAuflsPeak | \NetAuflsOver | – |
-| NP-MRD (nadir fit) | \NetNpNadirAufls | \NetNpNadirMinNadir | \NetNpNadirPeak | \NetNpNadirOver | \NetNpNadirOracle |
-| NP-MRD (trajectory fit) | \NetNpTrajAufls | \NetNpTrajMinNadir | \NetNpTrajPeak | \NetNpTrajOver | \NetNpTrajOracle |
-| Hybrid (nadir fit) | \NetHyNadirAufls | \NetHyNadirMinNadir | \NetHyNadirPeak | \NetHyNadirOver | \NetHyNadirOracle |
-| Hybrid (trajectory fit) | \NetHyTrajAufls | \NetHyTrajMinNadir | \NetHyTrajPeak | \NetHyTrajOver | \NetHyTrajOracle |
+| Predictive (to lowest point) | \NetNpNadirAufls | \NetNpNadirMinNadir | \NetNpNadirPeak | \NetNpNadirOver | \NetNpNadirOracle |
+| Predictive (to whole curve) | \NetNpTrajAufls | \NetNpTrajMinNadir | \NetNpTrajPeak | \NetNpTrajOver | \NetNpTrajOracle |
+| Pre-armed (to lowest point) | \NetHyNadirAufls | \NetHyNadirMinNadir | \NetHyNadirPeak | \NetHyNadirOver | \NetHyNadirOracle |
+| Pre-armed (to whole curve) | \NetHyTrajAufls | \NetHyTrajMinNadir | \NetHyTrajPeak | \NetHyTrajOver | \NetHyTrajOracle |
 
-Central NP-MRD avoided AUFLS in 16 of 18 events, but it over-relieved badly at H = 3 s: its relief averaged \NetNpTrajOracle{} times the oracle's, frequency exceeded 50.05 Hz in \NetNpTrajOver{} of 18 events, and at a 6.5 % loss stage 1 still operated in two events. Fitting the predictor to the whole trajectory instead of the nadir did not change this, so the cause is not the parameter fit. We traced it in the focus case (bus 16, 5 %, H = 3 s). The first dispatch, 0.5 s after the event, found no shortfall: at that moment the average frequency at the load buses lagged the centre-of-inertia frequency by about 50 mHz, so the swing-equation estimate (3) was low. Relief started only 1.5 s after the event, when frequency was already near the target and falling, and the correction then asked for the full flexible capacity. RoCoF in the first 0.2 s differed by a factor of up to \NetRocofRatioMax{} between buses in the same event, which is exactly the measurement problem a single central estimate runs into. The hybrid needs no estimate at the moment of the event: its triggers fire at whichever buses see a steep enough RoCoF, and enough of them do.
+The central predictive controller did not do well here. It avoided AUFLS in 16 of 18 events, but at an inertia of 3 s it took far too much: on average \NetNpTrajOracle{} times the ideal relief, with frequency above 50.05 Hz in \NetNpTrajOver{} of 18 events. We traced the cause. At its first decision, half a second after the event, the average frequency at the load points was lagging the true system frequency by about 50 mHz, so the controller saw almost no shortfall and did nothing. By the time it acted, a second later, frequency was close to the target and still falling, and it asked for everything it had. In the same event, the rate of fall measured in the first 0.2 s differed by up to \NetRocofRatioMax{} times from one load point to another. One central estimate cannot cope with that. The pre-armed mode does not need one: its appliances trip wherever frequency falls steeply enough, and enough of them do.
 
-![FIG:network| E6 on the IEEE 39-bus system. (a) Centre-of-inertia frequency for a 5 % loss at bus 16 with H = 3 s. NP-MRD with either predictor fit acts late and over-relieves; the hybrid holds frequency near 49.5 Hz with no feeder opened. (b) Predicted against simulated nadirs at the held-out locations.](img/network.png){width=6.9in}
+![FIG:network| Test 6 on the IEEE 39-bus grid. (a) System frequency for a 5 % loss at bus 16 with an inertia of 3 s: the predictive controller acts late and takes too much; the pre-armed mode holds frequency near 49.5 Hz with no feeder switched off. (b) Predicted against simulated lowest frequency at locations the model was not tuned on.](img/network.png){width=6.9in}
 
-The predictor itself was reasonably accurate. The nadir fits gave $K_m$ from \NetGainMin{} to \NetGainMax{}, and the trajectory fits gave $K_m$ = \NetTrajGainMin{} with $T_R$ = \NetTrajTrMin{} s, much faster than the 8 s reheat constant because the TGOV1N governors respond within about two seconds. Held-out nadir errors were at most \NetCalErrNadirMax{} Hz and \NetCalErrTrajMax{} Hz. The problem is therefore not the prediction but the measurement at the moment of the event. We report this as a negative result for central dispatch: it is the main reason the pre-armed hybrid became a contribution of this work. Our port of NP-MRD to ANDES omits restoration, so the sustained over-frequency after the peak in [[fig:network]]a overstates what the full controller would allow; the over-relief and the first overshoot are not affected.
+The prediction itself was accurate: at locations it had not been tuned on, the predicted lowest frequency was within \NetCalErrNadirMax{} Hz of the simulated one. The problem is the reading at the moment of the event, not the model. This negative result is the main reason the pre-armed mode became a core part of Rakshak. (Our version of the predictive controller for ANDES does not give power back, so the long over-frequency after the peak in [[fig:network]]a is larger than the full controller would allow; the late action and the first overshoot are not affected.)
 
-## 7.6 Margin, inertia error and textbook governor (E3 to E5)
+## 7.6 Safety margin, wrong inertia and textbook governors (Tests 3 to 5)
 
-[[fig:margin]] shows what the protection margin costs. Without a margin NP-MRD put the nadir at \MarginZeroNadir{} Hz, uncomfortably close to the relay setting. Raising the margin to \MarginMax{} Hz raised the customers interrupted from \MarginCustLo{} to \MarginCustHi{}. We use 0.05 Hz.
+[[fig:margin]] shows what the safety margin costs. With no margin, the lowest frequency was \MarginZeroNadir{} Hz, uncomfortably close to the relay setting. Raising the margin to \MarginMax{} Hz increased the customers interrupted from \MarginCustLo{} to \MarginCustHi{}. We use 0.05 Hz.
 
-![FIG:margin| Effect of the protection margin m on NP-MRD (H = 3 s, 5 % loss, 10 seeds): (a) customers interrupted, (b) frequency nadir; the dashed line is AUFLS stage 1.](img/margin.png){width=5.6in}
+![FIG:margin| Effect of the safety margin on the predictive controller (inertia 3 s, 5 % loss, 10 seeds): (a) customers interrupted, (b) lowest frequency; the dashed line is AUFLS stage 1.](img/margin.png){width=5.6in}
 
-When the controller's inertia estimate was 15 to 30 % too high, NP-MRD still avoided AUFLS. When it was 30 % too low, the controller under-predicted how fast frequency would fall and AUFLS operated in \InertiaMinusThirtySeedsAufls{} of 10 seeds. A good inertia estimate [@inoue1997] is therefore a prerequisite for deployment. With the textbook governor gain and larger losses (E5), NP-MRD and the hybrid again avoided AUFLS with several times fewer customers than the heuristic. At an 18 % loss, however, NP-MRD deferred more total energy than the heuristic, because the knapsack prefers a few large appliances such as EV chargers, which stay paused until generation recovers. Customer count and deferred energy compete with each other; putting customers first is a design choice that a utility could reverse.
+When the controller thought the grid had 15 to 30 % more inertia than it really had, it still avoided AUFLS. When it thought the grid had 30 % less, it misjudged how fast frequency would fall, and AUFLS operated in \InertiaMinusThirtySeedsAufls{} of 10 seeds. A good estimate of grid inertia [@inoue1997] is therefore needed before Rakshak can be used for real. With the textbook governor response and larger losses of 10 and 18 % (Test 5), both Rakshak methods again avoided AUFLS with several times fewer customers than the threshold rule. At 18 %, however, the predictive controller deferred more energy than the threshold rule, because it prefers a few large appliances such as EV chargers, which stay paused until generation recovers. Fewer homes and less deferred energy pull in opposite directions; putting homes first is a choice that a utility could reverse.
 
 ## 7.7 Discussion
 
-Three findings stand out. First, sizing matters as much as speed. Every policy that pauses appliances avoided AUFLS in most E1 cases, but the threshold heuristic and the edge relays did it by pausing appliances in far more homes than the event needed. A prediction of the nadir is what lets a controller stop at the minimum.
+Three findings stand out. First, **how much to pause matters as much as how fast**. The threshold rule and the self-tripping appliances also avoided AUFLS in most cases, but only by pausing appliances in many more homes than the event needed. Predicting the coming dip is what lets Rakshak stop at the minimum.
 
-Second, the textbook governor model is optimistic for India. Both recent events fell to the first stage, which a full droop response would have prevented. A controller sized with textbook parameters would have under-estimated the relief needed. Calibrating to real events, even only two of them, changed the design.
+Second, **the textbook governor model is too optimistic for India**. Both recent events fell to the first stage, which a full textbook response would have prevented. A controller built on textbook values would have asked for too little. Tuning to real events, even only two, changed the design.
 
-Third, central dispatch alone is fragile. On a network model whose dynamics it did not share, NP-MRD was late and over-relieved, and under the delays of a physical testbed its commands could not act at all. Arming appliances in advance, and letting each one trip on its own measurement, solved the network problem in every tested event and the channel problem in most of them; where it fell short, the arming plan was 40 s old. Refreshing the arming more often is the obvious next step. This is the same lesson that special protection schemes learned decades ago [@anderson1996], applied to household appliances.
+Third, **central control alone is fragile**. On a grid model that behaved differently from its own, the predictive controller acted late and took too much, and with the testbed's slow network its commands could not act at all. Arming appliances in advance and letting each one trip on its own reading solved the first problem in every test and the second in most; where it fell short, the arming plan was 40 s old. Special protection schemes learned this lesson decades ago [@anderson1996]; Rakshak applies it to household appliances.
 
-The work has clear limits. The area study is a single node, the network study has no distribution feeders, and its appliance relief is a fraction of each bus's load. The Indian calibration rests on two events, both arrested by AUFLS, so the gain is bounded rather than identified. Appliance response, consent and comfort are models; the campus inventory is partly declared, and its usage factor is fitted to one month of billing. Secondary control and reclosing are compressed into minutes, which affects the recovery phase but not the first-minute response on which the comparisons rest. No field trial was carried out.
+The work has clear limits. The neighbourhood study treats the area as a single point of the grid, and the 39-bus study has no distribution feeders. The tuning rests on two events, both stopped by AUFLS, so the governor strength is an upper limit rather than an exact value. How appliances respond, who consents and how comfort changes are all modelled. The campus equipment list is partly estimated, and its usage factor is fitted to one month of billing. No field trial has been done yet.
 
 # 8. Prototype (Software)
 
 ## 8.1 Prototype Description
 
-The prototype is the Rakshak digital twin: a web application served by the Python backend and opened in any modern browser. [[fig:concept]] showed the moment AUFLS opens the campus feeder; in that story replay, AUFLS took the whole campus off the grid (62 buildings at the peak, essential circuits running on UPS and generators). [[fig:threshold]] shows the same event under the simple threshold rule, which kept the feeder closed but paused appliances of 31 customers. NP-MRD kept it closed while pausing appliances of a single customer, the campus itself, with a lowest frequency of 49.609 Hz.
+The prototype is the Rakshak digital twin, a web application served by the Python backend and opened in any modern browser. [[fig:concept]] showed the moment AUFLS cuts the campus feeder: in that replay the whole campus lost grid supply (62 buildings at the peak, with essential circuits running on UPS and generators). [[fig:threshold]] shows the same event under the simple threshold rule, which kept the feeder on but paused appliances of 31 customers. Rakshak's predictive controller kept it on while pausing appliances of a single customer, the campus itself, and frequency did not go below 49.609 Hz.
 
-![FIG:threshold| Story scene 4, a simple threshold rule: appliances are switched off as soon as frequency falls below 49.6 Hz, in proportion to the drop. AUFLS is avoided but far more homes are paused than needed. Imagery: Google, Cesium ion.](img/story_threshold.jpg){width=5.0in}
+![FIG:threshold| Story scene 4, the simple threshold rule: appliances are switched off as soon as frequency falls below 49.6 Hz. AUFLS is avoided, but far more homes are paused than needed. Imagery: Google, Cesium ion.](img/story_threshold.jpg){width=5.0in}
 
-[[fig:comparesplit]] shows the story scene in which commands are delayed: the screen is split between central NP-MRD and the pre-armed hybrid on the same event. A building directory lists all 67 campus buildings with their present state and demand, can be searched by name, and opens the building card of [[fig:card]].
+[[fig:comparesplit]] shows the story scene with delayed commands: the screen is split between the central predictive controller and the pre-armed mode on the same event. A building directory lists all 67 campus buildings with their present state and demand, can be searched by name, and opens the building card of [[fig:card]].
 
-![FIG:comparesplit| Story scene 6, delayed commands: central NP-MRD and the pre-armed hybrid side by side on the same event. Imagery: Google, Cesium ion.](img/story_comms.jpg){width=5.0in}
+![FIG:comparesplit| Story scene 6, delayed commands: the predictive controller and the pre-armed mode side by side on the same event. Imagery: Google, Cesium ion.](img/story_comms.jpg){width=5.0in}
 
 ## 8.2 Development Process
 
-The project was developed in phases, each kept in version control:
+We built the project in phases, each kept in version control:
 
-1. **Phase 1 (first EL review).** A 500-building simulator with the threshold heuristic, a 3D view of a generic neighbourhood and an appliance catalogue. The heuristic is still in the code as a baseline.
-2. **Policy refactor.** All controllers were moved behind a common interface, and the refactor was checked to reproduce the Phase 1 results exactly.
-3. **Prediction and NP-MRD.** The SFR model, the closed-form nadir, the observer, the minimum-relief search and the MILP knapsack.
-4. **Calibration.** Collecting the Indian event data and fitting the gain, which changed the design (Section 5.2).
-5. **Communication and the hybrid.** The channel model, the edge relays and the pre-armed hybrid.
-6. **Campus twin.** Building outlines, inventories with sources, calibration to the bill, essential circuits on the generators, and the new front end with story, compare, explore and results.
-7. **Validation.** The ANDES network study, the HIL channel, the browser tests and an audit of every building in every scenario.
+1. **Phase 1 (first EL review).** A 500-building simulator with the threshold rule, a 3D view of a generic neighbourhood and an appliance catalogue. The threshold rule is still in the code as a baseline.
+2. **Common structure for controllers.** All controllers were moved behind one interface, and we checked that the Phase 1 results were reproduced exactly.
+3. **Prediction and the predictive controller.** The grid model, the shortfall estimate, the search for the least relief and the appliance choice.
+4. **Tuning.** Collecting the Indian event data and tuning the governor strength, which changed the design (Section 5.2).
+5. **Network and the pre-armed mode.** The network model, the self-tripping baseline and the pre-armed mode.
+6. **Campus twin.** Building outlines, equipment lists with sources, the check against the bill, essential circuits on the generators, and the new front end.
+7. **Checking.** The 39-bus study, the testbed network, browser tests and a check of every building in every scenario.
 
-Several problems had to be solved along the way:
+We had to solve several problems along the way:
 
-- **A model that was too optimistic.** With textbook governor parameters, replaying the two Indian events gave nadirs near 49.7 to 49.8 Hz, while the real events reached 49.4 Hz. Calibrating the gain to the events fixed this and is now a contribution in its own right.
-- **Central dispatch that failed on the network model.** Rather than tune the predictor to pass, we reported the result and designed the hybrid.
-- **Visual correctness of the twin.** An audit found buildings whose colours did not match their simulated state and a flicker in the 3D view. Both were fixed, the AUFLS recovery and blackout scenarios were corrected, and every building was then checked in every scenario.
-- **Photorealistic tiles.** Google's 3D tiles need an access token that must not be exposed in the browser, so the server fetches the tile endpoint through Cesium ion and the drawn model is kept as an offline fallback.
+- **A model that was too optimistic.** With textbook governor values, replaying the two Indian events gave lowest frequencies near 49.7 to 49.8 Hz, while the real events reached 49.4 Hz. Tuning to the events fixed this, and the finding is now part of our results.
+- **Central control that failed on the 39-bus grid.** Rather than adjust the controller until it passed, we reported the result and designed the pre-armed mode.
+- **Late commands that did harm.** Very late commands paused appliances after the dip was over, which led to the 5 s expiry rule.
+- **Colours that did not match the simulation.** A check found buildings whose colour did not match their simulated state, and a flicker in the 3D view. Both were fixed, the AUFLS recovery and blackout scenarios were corrected, and every building was then checked in every scenario.
+- **Keeping the map key private.** Google's 3D view needs an access key that must not be visible in the browser, so the server fetches the map tiles itself, and the drawn model is kept for offline use.
 
 ## 8.3 Testing and Validation
 
-Testing was done at five levels:
+We tested at five levels:
 
-1. **Unit tests** (pytest, 47 test functions in five files) check the closed-form nadir against the integrated model, the minimum-relief search, the knapsack against exhaustive search on small cases, the replay records and the scenario physics.
-2. **Browser tests** (Playwright) load every view of the twin, play the story until the decision panel opens, and fail on any page error or on horizontal overflow at phone width.
-3. **Per-building audit** (`building_audit.py`) replays the event under six policies and five loss sizes from 2 to 20 % and checks every RVCE building in every frame: amber only while at least one of its units is paused, a cut building drawing only its essential circuits, the Medical Centre never paused or cut, and the campus feeder opening only after frequency reaches 49.4 Hz. All 30 runs passed with no issue.
-4. **Validation scripts** replay the Rajasthan and Khavda events with the campus included (recorded nadirs reproduced within 0.003 Hz, stage 1 operating) and check the campus model against the April 2024 bill and the generator rating.
-5. **Experiments** E1 to E7 (Chapter 7), with paired seeds and held-out calibration.
+1. **Automated tests** (pytest, 47 test functions in five files) check the grid model against the textbook formula, the search for the least relief, the appliance choice against trying every combination on small cases, the replay records and the scenario physics.
+2. **Browser tests** (Playwright) open every view of the twin, play the story until the decision panel opens, and fail on any page error or on sideways scrolling at phone width.
+3. **Building-by-building check** (`building_audit.py`) replays an event under six methods and five sizes of loss from 2 to 20 % and checks every RVCE building in every frame: amber only while at least one of its appliances is paused, a cut building drawing only its essential circuits, the Medical Centre never paused or cut, and the campus feeder switched off only after frequency reaches 49.4 Hz. All 30 runs passed.
+4. **Checking scripts** replay the Rajasthan and Khavda events with the campus included (recorded lowest frequencies reproduced within 0.003 Hz, with stage 1 operating) and compare the campus model with the April 2024 bill and the generator rating.
+5. **Tests 1 to 7** (Chapter 7), on the same homes for every method and with the model tuned on one event and checked on the other.
 
-: TAB:validation| Validation checks and outcomes
+: TAB:validation| Checks and their outcomes
 
-| Check | Criterion | Outcome |
+| Check | What was compared | Outcome |
 |:---|:---|:---|
-| Closed-form vs integrated nadir | Within 0.001 Hz without limiters | Passed |
-| Held-out event nadir (calibration) | Error on event not used in fit | At most \CalTestErrMax{} Hz |
-| Event replay with campus | Recorded nadirs and stage 1 | Within 0.003 Hz; stage 1 operated |
-| Campus demand vs bill | April 2024 average 432 kW | Matched by one usage factor (0.23) |
-| Knapsack optimality | Same result as exhaustive search | Passed on small instances |
-| Network model, held-out predictor | Nadir error | At most \NetCalErrNadirMax{} Hz |
-| Twin display vs simulation | 67 buildings, 30 policy and loss combinations | No issue found |
+| Grid model vs textbook formula | Lowest frequency, without limits | Within 0.001 Hz |
+| Tuning to Indian events | Event not used for tuning | Within \CalTestErrMax{} Hz |
+| Event replay with the campus | Recorded lowest frequency and stage 1 | Within 0.003 Hz; stage 1 operated |
+| Campus demand vs bill | April 2024 average, 432 kW | Matched with one usage factor (0.23) |
+| Appliance choice | Same answer as trying every combination | Passed on small cases |
+| 39-bus grid prediction | Locations not used for tuning | Within \NetCalErrNadirMax{} Hz |
+| Twin colours vs simulation | 67 buildings, 30 method and loss combinations | No issue found |
 
 # 9. Relevance to SDG 11: Sustainable Cities and Communities
 
-SDG 11 asks for cities and human settlements that are inclusive, safe, resilient and sustainable [@un2015]. [[tab:sdg]] maps the outcomes of this project to the relevant targets.
+SDG 11 asks for cities and human settlements that are inclusive, safe, resilient and sustainable [@un2015]. [[tab:sdg]] shows how the project connects to the relevant targets.
 
-: TAB:sdg| How the project addresses SDG 11 and related goals
+: TAB:sdg| How the project connects to SDG 11 and related goals
 
-| Target | Text of the target (abridged) | How Rakshak contributes |
+| Target | Text of the target (shortened) | How Rakshak contributes |
 |:---|:---|:---|
-| 11.1 | Access for all to adequate, safe and affordable housing and basic services | Clinics, cold stores and water pumps stay supplied, because feeders are not opened |
-| 11.5 | Reduce the number of people affected by disasters, protecting people in vulnerable situations | Customers interrupted per event fall from about \CustAufls{} to \CustNpmrd{} in the study area |
-| 11.b | Integrated policies and plans for resilience to disasters | A protection layer that utilities can plan, with AUFLS kept as the backstop |
-| 7.1 | Universal access to affordable, reliable and modern energy | Fewer and shorter interruptions for households |
-| 9.1 | Quality, reliable, sustainable and resilient infrastructure | Uses appliances already in homes; inspectable decisions |
+| 11.1 | Access for all to adequate, safe and affordable housing and basic services | Clinics, cold stores and water pumps stay supplied, because feeders stay on |
+| 11.5 | Reduce the number of people affected by disasters, protecting people in vulnerable situations | Customers interrupted per event fall from about \CustAufls{} to \CustNpmrd{} in the test neighbourhood |
+| 11.b | Plans for resilience to disasters | A protection layer that utilities can plan, with AUFLS kept as the safety net |
+| 7.1 | Affordable, reliable and modern energy for all | Fewer and shorter interruptions for households |
+| 9.1 | Reliable and resilient infrastructure | Uses appliances already in homes; every decision can be inspected |
 
-Two further points connect the work to the theme. First, the campus twin makes the controller's decisions visible to students, facility staff and the utility: every pause can be opened to see what the controller measured, what it predicted and why it chose that building. Resilience that people can inspect is easier to trust and to plan for. Second, the relief comes from air conditioners and water heaters that cities are installing anyway; using them during the few minutes of an event asks nothing new of the grid's infrastructure, and the growth in cooling demand [@icap2019] makes the resource larger every year.
+Two further points tie the work to the theme. First, the campus twin makes every decision visible to students, facility staff and the utility: each pause can be opened to see what the controller measured, what it predicted and why it chose that building. Resilience that people can see is easier to trust and to plan for. Second, the relief comes from air conditioners and water heaters that cities are installing anyway. Using them for a few minutes during an event needs no new power plants or lines, and the growth in cooling demand [@icap2019] makes this resource larger every year.
 
 # 10. Conclusion
 
-Rakshak set out to keep frequency above the first under-frequency relay setting by pausing household appliances instead of opening whole feeders. Predicting the frequency nadir and asking for the minimum relief that keeps it above 49.4 Hz avoided feeder shedding in the reported area cases while interrupting about \RatioAuflsNp{} times fewer customers than AUFLS and \RatioHeurNp{} times fewer than a threshold heuristic. Calibrating the governor gain to the Rajasthan and Khavda events showed that textbook parameters badly overstate the primary response available in India, by \CalDefaultErrMin{} to \CalDefaultErrMax{} Hz in the nadir. On a network model whose dynamics the predictor did not share, central dispatch alone acted late and over-relieved, and under the delays measured on a physical air-conditioner testbed it could not act at all. Arming nested appliance sets in advance and letting each appliance trip on its own RoCoF kept every network event above the first stage with no over-frequency, and every testbed-delay event at a 3.5 % loss; at 5 % it fell just short in \HilHybridExtremeLFiveAuflsRuns{} of \HilHybridExtremeLFiveRuns{} runs.
+Rakshak set out to keep grid frequency above the first AUFLS setting by pausing household appliances instead of switching off whole feeders. Predicting the coming dip and asking only for the least relief that keeps frequency above 49.4 Hz avoided feeder cuts in our test neighbourhood while interrupting about \RatioAuflsNp{} times fewer customers than AUFLS and \RatioHeurNp{} times fewer than a simple threshold rule. Tuning the grid model to the Rajasthan and Khavda events showed that textbook governor values greatly overstate the help available in the first seconds. On a grid model that behaved differently from its own, central control alone acted late and took too much, and under the delays measured on a real air-conditioner testbed it could not act at all. Arming appliances in advance and letting each one trip on its own reading kept every 39-bus event above the first stage with no over-frequency, and every slow-network event at a 3.5 % loss; at 5 % it fell just short in \HilHybridExtremeLFiveAuflsRuns{} of \HilHybridExtremeLFiveRuns{} runs.
 
-The RVCE campus twin turns these results into something people can see: the same event with the campus cut off, or with a few air conditioners paused and the Medical Centre supplied throughout. The objectives of Chapter 3 were met in simulation. Field validation, with measured appliance response and utility event records, is the next step.
+The RVCE campus twin turns these results into something people can see: the same event with the campus cut off, or with a few air conditioners paused and the Medical Centre supplied throughout. The objectives of Chapter 3 were met in simulation. A field trial with real appliances and utility event records is the next step.
 
 # 11. Outcome of the Work
 
 ## 11.1 Publication
 
-- **Research paper:** "Pausing Appliances Instead of Feeders: Nadir-Predictive Minimum Relief with Pre-Armed Local Triggers for the Indian Grid", by Naga Venkata Akhilesh Chandaluri, P Sai Lekhya, Naga Sathya Kalisetty, Ananya K R and Gowtham Prasad M E, prepared in IEEE journal format (11 pages, 6 tables, 11 figures, 47 references).
-- **Target venues:** IEEE Transactions on Smart Grid or IEEE Access for the full paper; a shortened version suits the National Power Systems Conference (NPSC) or IEEE ISGT Asia.
-- **Main contributions for publication:** the NP-MRD controller, the pre-armed hybrid, the leave-one-event-out calibration to Indian events, the three-level evaluation including a negative result for central dispatch, and the open campus twin.
+- **Research paper:** "Pausing Appliances Instead of Feeders", by Naga Venkata Akhilesh Chandaluri, P Sai Lekhya, Naga Sathya Kalisetty, Ananya K R and Gowtham Prasad M E, prepared in IEEE journal format (11 pages), with a 6-page conference version.
+- **Possible venues:** IEEE Transactions on Smart Grid or IEEE Access for the full paper; the National Power Systems Conference (NPSC) or IEEE ISGT Asia for the conference version.
+- **Main contributions:** the predictive controller, the pre-armed mode, the tuning to Indian events, the three levels of testing including a negative result for central control, and the open campus twin.
 
 ## 11.2 Product Development (Prototype)
 
-- **Digital twin:** a browser-based 3D twin of the RVCE campus with 67 buildings, documented inventories, photorealistic tiles, a guided story, side-by-side comparison and an explanation of every decision.
-- **Simulator and controllers:** an open-source Python package with the calibrated frequency model, the 500-building area, five policies and the communication channel.
-- **Reproducible results:** scripts that regenerate every experiment, figure and number from scratch.
+- **Digital twin:** a 3D twin of the RVCE campus in the browser, with 67 buildings, documented equipment, a photorealistic view, a guided story, side-by-side comparison and an explanation of every decision.
+- **Simulator and controllers:** an open-source Python package with the tuned grid model, the 500-building neighbourhood, five control methods and the network model.
+- **Reproducible results:** scripts that rerun every test and redraw every graph and number from scratch.
 
 ## 11.3 Supporting Documents Provided
 
-1. Draft research paper in IEEE format (LaTeX source and PDF).
+1. Research paper in IEEE format, full and conference versions (LaTeX source and PDF).
 2. This report.
 3. A2 poster for the EL exhibition.
 4. Source code, data with sources, and result files in the project repository.
 
 ## 11.4 Future Work
 
-1. A small physical fleet of smart plugs and air conditioners connected to the twin, in the manner of the HIL testbed [@oyefeso2024], to measure real appliance response.
-2. Distribution feeders in the network model, so that voltage and feeder loading are represented.
-3. An online inertia estimate, which E4 showed to be a prerequisite.
-4. Arming plans that are refreshed more often, or that over-arm in proportion to how many appliances are expected to cycle off, so that the hybrid holds at larger losses on very slow channels (E7).
-5. Discussion with BESCOM and the RVCE maintenance office about a pilot on the campus feeder.
+1. A small real fleet of smart plugs and air conditioners connected to the twin, as in the testbed of Oyefeso et al. [@oyefeso2024], to measure how real appliances respond.
+2. Distribution feeders inside the grid model, so that voltage and feeder loading are included.
+3. A live estimate of grid inertia, which Test 4 showed is needed.
+4. Arming plans refreshed more often, or with a few extra appliances to allow for thermostats switching off, so that the pre-armed mode holds at larger losses on very slow networks (Test 7).
+5. Talks with BESCOM and the RVCE maintenance office about a pilot on the campus feeder.

@@ -313,32 +313,32 @@ y = 2.32
 bar(LCX, y, "Introduction")
 y += BAR_H + 0.12
 textbox(LCX, y, CW, 1.62, [{"runs": [
-    R("When a large power station trips, grid frequency falls within seconds. Below 49.4 Hz, automatic "
-      "under-frequency load shedding (AUFLS) opens whole distribution feeders [1], and every home, clinic "
-      "and water pump on them loses supply. "),
     R("Rakshak", bold=True, color=NAVY),
-    R(" pauses just enough air conditioners and water heaters, for a few minutes, so that no feeder has to open."),
+    R(" is our SDG 11 project: a grid simulator, a smart appliance controller and a 3D twin of the RVCE "
+      "campus. When a power station trips, frequency falls, and at 49.4 Hz today's protection (AUFLS) "
+      "switches off whole feeders [1]. Rakshak instead pauses a few ACs, water heaters and EV chargers in "
+      "consenting homes for a few minutes, so no feeder goes dark."),
 ], "line": 1.0}], name="Introduction text")
 y += 1.68
-twin = picture(f"{IMG}/twin_pair.jpg", LCX, y, w=CW, name="RVCE campus twin: AUFLS only versus NP-MRD")
+twin = picture(f"{IMG}/twin_pair.jpg", LCX, y, w=CW, name="RVCE campus twin: AUFLS only versus Rakshak")
 th = twin.height / 914400
 y += th + 0.05
 caption(LCX, y, CW, 0.62,
-        "Digital twin of the RVCE campus during the same 5% generation loss. (a) AUFLS alone: the campus feeder "
-        "opens and red buildings run only essential circuits on UPS and generators. (b) NP-MRD: the feeder stays "
-        "closed, amber buildings pause ACs or water heaters, the Medical Centre is protected. "
+        "Our RVCE campus twin, same 5% loss. (a) AUFLS alone: the campus feeder is switched off; red buildings "
+        "run only essential circuits on UPS and generators. (b) Rakshak: the feeder stays on, amber buildings "
+        "pause ACs or water heaters, the Medical Centre is protected. "
         "Imagery \u00a9 Google, via Cesium ion.", size=12)
 y += 0.74
 
 bar(LCX, y, "Problem Definition")
 y += BAR_H + 0.12
 prob = [
-    "AUFLS cannot tell a clinic from an idle house: stage 1 at 49.4 Hz sheds 5% of demand by opening whole "
-    "feeders [1], [5].",
-    "Stage 1 is now reached in practice: losses of 7.1 GW (2023) and 9.0 GW (2026) both took frequency to "
+    "AUFLS switches off whole feeders in four stages, from 49.4 Hz down to 48.8 Hz [1], [5]. It cannot tell "
+    "a clinic from an empty house.",
+    "It is no longer rare: losses of 7.1 GW in 2023 and 9.0 GW in 2026 both pulled frequency down to "
     "about 49.4 Hz [2], [3].",
-    "Threshold-based demand response sheds a fixed block at a fixed frequency, often more than is needed.",
-    "Commands travel over real networks; an air-conditioner testbed measured delays near 18 s [4].",
+    "Simple appliance schemes switch off a fixed amount at a fixed frequency, often far more than needed.",
+    "Commands sent over real networks arrive late: an air-conditioner testbed measured delays near 18 s [4].",
 ]
 textbox(LCX, y, CW, 2.3, [{"runs": [R(t, size=16.5)], "bullet": True, "space_after": 3} for t in prob],
         name="Problem bullets")
@@ -355,11 +355,10 @@ y += 0.80
 bar(LCX, y, "Objectives")
 y += BAR_H + 0.14
 objectives = [
-    "Predict the frequency nadir within a second of a disturbance, with a governor model calibrated to two "
-    "Indian events.",
-    "Find the smallest relief that keeps the nadir above 49.45 Hz and take it from the fewest customers.",
-    "Keep working when the network is slow or lossy, using appliances armed in advance to trip locally.",
-    "Show every decision on a 3D twin of the RVCE campus that students and facility staff can inspect.",
+    "Build a grid simulator with India's AUFLS settings, tuned to two real Indian grid events.",
+    "Predict how low frequency will fall, and pause only the least load needed, from the fewest homes.",
+    "Keep working on slow or lossy networks by setting appliances in advance to trip on their own.",
+    "Show every decision on a 3D twin of the RVCE campus that students and staff can explore.",
 ]
 for i, t in enumerate(objectives, 1):
     c = box(LCX, y + 0.02, 0.44, 0.44, fill=NAVY, shape=MSO_SHAPE.OVAL, name=f"Objective {i} marker")
@@ -374,23 +373,23 @@ y += BAR_H + 0.14
 # ---- flowchart: central lane (left) and hybrid lane (right)
 MX, MW = LCX, 4.45              # main lane
 HX, HW = LCX + 4.80, CW - 4.80  # hybrid lane
-textbox(MX, y, MW, 0.34, [{"runs": [R("Central NP-MRD", size=15, bold=True, color=BLUE)],
+textbox(MX, y, MW, 0.34, [{"runs": [R("Predictive controller (during event)", size=15, bold=True, color=BLUE)],
                            "align": PP_ALIGN.CENTER}])
-textbox(HX, y, HW, 0.34, [{"runs": [R("Hybrid: armed in advance", size=15, bold=True, color=ORANGE)],
+textbox(HX, y, HW, 0.34, [{"runs": [R("Pre-armed mode (before event)", size=15, bold=True, color=ORANGE)],
                            "align": PP_ALIGN.CENTER}])
 y += 0.42
 GAP = 0.21
 cx = MX + MW / 2
 steps = [
-    ("term", 0.5, "Generator trips and frequency starts to fall"),
-    ("box", 0.6, "Measure frequency and RoCoF; estimate the power deficit from the swing equation"),
-    ("box", 0.6, "Predict the nadir with the calibrated system frequency response model [6]"),
-    ("dec", 0.86, "Predicted nadir below 49.45 Hz?"),
-    ("box", 0.6, "Find the smallest relief that lifts the predicted nadir to 49.45 Hz"),
-    ("box", 0.84, "Covering knapsack, solved with HiGHS [7]: fewest customers, then least deferred energy, "
-                  "then least discomfort"),
+    ("term", 0.5, "Power station trips, frequency starts to fall"),
+    ("box", 0.6, "Read frequency 20 times a second and estimate the power shortfall"),
+    ("box", 0.6, "Run the grid model 20 s ahead to predict how low frequency will go [6]"),
+    ("dec", 0.86, "Will it fall below 49.45 Hz?"),
+    ("box", 0.6, "Find the least relief that keeps frequency at 49.45 Hz"),
+    ("box", 0.84, "Choose appliances so that the fewest homes are touched, then the least energy is deferred, "
+                  "then rooms stay comfortable [7]"),
     ("box", 0.6, "Pause consenting ACs, water heaters and EV chargers"),
-    ("term", 0.5, "Restore in steps as frequency recovers"),
+    ("term", 0.5, "Switch them back on as frequency recovers"),
 ]
 tops = []
 for kind, h, text in steps:
@@ -423,11 +422,11 @@ textbox(cx + 0.08, d_top + d_h, 0.6, 0.27, [{"runs": [R("yes", size=13, color=MU
 # hybrid lane boxes aligned with steps 2..7
 hyb = [
     (tops[1][0], tops[2][0] + tops[2][1] - tops[1][0],
-     "Every 60 s, before any event: plan nested appliance sets for losses of 1 to 30%"),
+     "Every 60 s, before any event: plan which appliances to use for losses of 1% to 30%"),
     (tops[3][0], tops[4][0] + tops[4][1] - tops[3][0],
-     "Arm each appliance with the RoCoF of its level; re-sent every second"),
+     "Send each appliance its trip setting; re-sent every second"),
     (tops[5][0], tops[5][1],
-     "On the event, armed appliances trip on their own RoCoF within 0.25 s"),
+     "When frequency falls steeply, armed appliances switch off on their own within 0.25 s"),
 ]
 hx_c = HX + HW / 2
 for i, (t, h, text) in enumerate(hyb):
@@ -444,7 +443,7 @@ arrow(hx_c, pt + ph / 2, MX + MW, pt + ph / 2, color=ORANGE)
 
 y = flow_end + 0.16
 textbox(LCX, y, CW, 0.32, [{"runs": [
-    R("Curtailment commands sent over the network expire after 5 s, so stale ones are never applied.",
+    R("Pause commands older than 5 s are ignored, so late commands can never do harm.",
       size=13, italic=True, color=MUTED)], "align": PP_ALIGN.CENTER}], name="Command expiry note")
 LEFT_END = y + 0.32
 
@@ -453,7 +452,7 @@ y = 2.32
 bar(RCX, y, "Tools used")
 y += BAR_H + 0.14
 tools = [
-    ("Modelling and control", "Python 3.11, NumPy, SciPy, HiGHS MILP solver"),
+    ("Modelling and control", "Python 3.11, NumPy, SciPy, HiGHS optimisation solver"),
     ("Grid validation", "ANDES 2.0 simulator [8], IEEE 39-bus system"),
     ("Service and API", "FastAPI, Uvicorn, Pydantic"),
     ("Digital twin", "three.js r160, Google Photorealistic 3D Tiles via Cesium ion"),
@@ -468,9 +467,9 @@ y += 0.12
 bar(RCX, y, "Results and Discussions")
 y += BAR_H + 0.16
 tiles = [
-    (f"{num('CustNpmrd')}", f"customers interrupted per event by NP-MRD, against {num('CustAufls')} with AUFLS alone"),
-    (f"0 / {num('CasesMainRuns')}", f"runs in which NP-MRD let AUFLS operate; AUFLS alone operated in {num('StageCasesAufls')}"),
-    (f"{num('NetHyTrajAufls')} / {num('NetHyTrajRuns')}", "IEEE 39-bus events with AUFLS under the hybrid, at full machine dynamics"),
+    (f"{num('CustNpmrd')}", f"customers interrupted per event with Rakshak, against {num('CustAufls')} with AUFLS alone"),
+    (f"0 / {num('CasesMainRuns')}", f"runs in which a feeder was switched off with Rakshak; {num('StageCasesAufls')} with AUFLS alone"),
+    (f"{num('NetHyTrajAufls')} / {num('NetHyTrajRuns')}", "feeder cuts on a standard 39-bus grid model with the pre-armed mode"),
 ]
 tw = (CW - 2 * 0.15) / 3
 for i, (big, small) in enumerate(tiles):
@@ -482,11 +481,11 @@ y += 1.44
 # chart (left) + trajectory figure (right)
 half = (CW - 0.2) / 2
 textbox(RCX, y, half, 0.5, [{"runs": [R("Customers interrupted per event", size=14, bold=True, color=NAVY)]},
-                            {"runs": [R(f"mean of {num('CasesMainRuns')} paired runs each (E1)", size=12,
+                            {"runs": [R(f"average of {num('CasesMainRuns')} runs each (Test 1)", size=12,
                                         color=MUTED)]}])
 TRAJ_H = half * 955 / 1276
 cd = CategoryChartData()
-cats = ["Edge relays", "Threshold heuristic", "AUFLS only", "Hybrid", "NP-MRD"]
+cats = ["Edge relays", "Simple threshold rule", "AUFLS only", "Rakshak pre-armed", "Rakshak predictive"]
 vals = [float(num("CustEdge")), float(num("CustHeur")), float(num("CustAufls")), float(num("CustHybrid")),
         float(num("CustNpmrd"))]
 cd.categories = cats
@@ -528,27 +527,27 @@ va.minimum_scale = 0
 
 traj_x = RCX + half + 0.2
 textbox(traj_x, y, half, 0.5, [{"runs": [R("Frequency after a 5% loss", size=14, bold=True, color=NAVY)]},
-                               {"runs": [R("H = 3 s, one seed", size=12, color=MUTED)]}])
+                               {"runs": [R("grid inertia 3 s, one run", size=12, color=MUTED)]}])
 picture(f"{IMG}/trajectories.png", traj_x, y + 0.58, w=half, name="Frequency trajectories after a 5% loss")
 y += 0.58 + TRAJ_H + 0.04
 caption(RCX, y, CW, 0.3,
-        f"NP-MRD arrests the fall at {num('TrajNPMRDNadir')} Hz; AUFLS alone reaches {num('TrajAUFLSNadir')} Hz "
-        f"and opens a feeder.", size=12)
+        f"Rakshak stops the fall at {num('TrajNPMRDNadir')} Hz, just above the relay; with AUFLS alone frequency "
+        f"reaches {num('TrajAUFLSNadir')} Hz and a feeder is switched off.", size=12)
 y += 0.4
 
-textbox(RCX, y, CW, 0.32, [{"runs": [R("Under the delays measured on the testbed of [4] (E7)", size=14, bold=True,
+textbox(RCX, y, CW, 0.32, [{"runs": [R("With the slow network measured on the air-conditioner testbed of [4] (Test 7)", size=14, bold=True,
                                        color=NAVY)]}])
 y += 0.36
-hil = picture(f"{IMG}/hil_channel.png", RCX, y, w=CW, name="Outcome under the HIL-measured channel")
+hil = picture(f"{IMG}/hil_channel.png", RCX, y, w=CW, name="Outcome under the testbed network delays")
 y += hil.height / 914400 + 0.08
 
 disc = [
-    [R("Minimum relief pays off. ", bold=True, color=NAVY),
-     R(f"NP-MRD interrupted {num('RatioAuflsNp')} times fewer customers than AUFLS and "
-       f"{num('RatioHeurNp')} times fewer than the threshold heuristic, with no AUFLS operation.")],
-    [R("Pre-arming carries the risk. ", bold=True, color=NAVY),
-     R(f"On the 39-bus system central NP-MRD acted late at low inertia and used {num('NetNpTrajOracle')} times "
-       f"an oracle's relief; the hybrid used {num('NetHyTrajOracle')} times, with no AUFLS and no over-frequency.")],
+    [R("Taking only what is needed pays off. ", bold=True, color=NAVY),
+     R(f"Rakshak interrupted {num('RatioAuflsNp')} times fewer customers than AUFLS and "
+       f"{num('RatioHeurNp')} times fewer than a simple threshold rule, and no feeder was switched off.")],
+    [R("Preparing in advance is safer. ", bold=True, color=NAVY),
+     R(f"On a standard 39-bus grid the central controller acted late and took {num('NetNpTrajOracle')} times "
+       f"the ideal relief; the pre-armed mode took {num('NetHyTrajOracle')} times, with no feeder cut and no overshoot.")],
     "E7_PLACEHOLDER",
 ]
 held5 = int(num("HilHybridExtremeLFiveRuns")) - int(num("HilHybridExtremeLFiveAuflsRuns"))
@@ -557,10 +556,10 @@ runs_all = int(num("HilHybridExtremeLFiveRuns")) + int(num("HilHybridExtremeLThr
 paras = []
 for d in disc:
     if d == "E7_PLACEHOLDER":
-        d = [R("Slow channels need local action. ", bold=True, color=NAVY),
-             R(f"With 13 to 23 s delays every central command expired and NP-MRD fell back to AUFLS. The hybrid's "
-               f"local trips kept the feeder closed in all {num('HilHybridExtremeLThreeRuns')} runs at 3.5% loss and "
-               f"in {held5} of {num('HilHybridExtremeLFiveRuns')} at 5%, where its 40 s old arming plan fell just short.")]
+        d = [R("Slow networks need local action. ", bold=True, color=NAVY),
+             R(f"With 13 to 23 s delays every central command expired. The pre-armed mode still kept the feeder "
+               f"on in all {num('HilHybridExtremeLThreeRuns')} runs at a 3.5% loss and in {held5} of "
+               f"{num('HilHybridExtremeLFiveRuns')} at 5%, where its 40 s old plan fell just short.")]
     paras.append({"runs": [(t, dict(o, size=15.5)) for t, o in d], "bullet": True, "space_after": 3})
 textbox(RCX, y, CW, 2.4, paras, name="Discussion")
 y += 2.52
@@ -568,10 +567,10 @@ y += 2.52
 bar(RCX, y, "Conclusions")
 y += BAR_H + 0.12
 textbox(RCX, y, CW, 1.5, [{"runs": [R(
-    "Predicting the nadir lets the grid ask for only the relief it needs, and the knapsack takes it from the "
-    "fewest customers: about one per event instead of eleven. Pre-arming moves the time-critical step off the "
-    f"network: the hybrid held every 39-bus event, and {held_all} of {runs_all} events with testbed-measured delays, "
-    "above 49.4 Hz. Central dispatch alone needs a good inertia estimate and a fast channel.", size=16)],
+    "Predicting the coming dip lets Rakshak ask only for the relief it needs, taken from the fewest homes: "
+    "about one customer per event instead of eleven. Setting appliances in advance takes the network out of the "
+    f"first critical second: the pre-armed mode kept every 39-bus event, and {held_all} of {runs_all} slow-network "
+    "events, above 49.4 Hz. Central control alone needs a good inertia estimate and a fast network.", size=16)],
     "line": 1.0, "space_after": 4},
     {"runs": [R("For SDG 11 ", size=16, bold=True, color=NAVY),
               R("this means fewer households, and no clinic or water pump, losing supply in a grid emergency "
@@ -582,11 +581,11 @@ bar(RCX, y, "Outcome of the work")
 y += BAR_H + 0.12
 outcome = [
     [R("Publication: ", bold=True, color=NAVY),
-     R("IEEE-format journal paper with seven experiments, ready to submit.")],
+     R("IEEE-format research paper, in journal and 6-page conference versions.")],
     [R("Product: ", bold=True, color=NAVY),
-     R("open simulator, controllers and API, with a 3D twin of 67 RVCE buildings.")],
+     R("open-source simulator and controllers, and a 3D twin of 67 RVCE buildings.")],
     [R("Reproducibility: ", bold=True, color=NAVY),
-     R("scripts regenerate every figure and table from the raw runs.")],
+     R("scripts redraw every graph and number from the raw results.")],
 ]
 textbox(RCX, y, CW, 1.0, [{"runs": [(t, dict(o, size=15.5)) for t, o in d], "bullet": True, "space_after": 2}
                            for d in outcome], name="Outcome text")
