@@ -14,28 +14,28 @@
 }
 % column 1
 \node[box, below=0.45cm of n0.south west, anchor=north west] (g1) {Indian AUFLS settings and relief quantum (NPC, RPC minutes)};
-\node[box, below=0.25cm of g1] (g2) {Reported grid events: Rajasthan 2023, Khavda 2026 (loss, nadir)};
+\node[box, below=0.25cm of g1] (g2) {Reported grid events: Rajasthan 2023, Khavda 2026 (power lost, lowest frequency)};
 \node[box, below=0.25cm of g2] (g3) {RVCE campus: buildings, NAAC counts, datasheets, electricity bill};
-\node[box, below=0.25cm of g3] (g4) {Literature: UFLS, demand response, HIL testbed of Oyefeso et al.};
+\node[box, below=0.25cm of g3] (g4) {Literature: UFLS, demand response, air-conditioner testbed of Oyefeso et al.};
 % column 2
-\node[box, below=0.45cm of n1.south west, anchor=north west] (m1) {System frequency response model with dead band and reserve limits};
-\node[keyb, below=0.25cm of m1] (m2) {Leave-one-event-out calibration of the governor gain $K_m$};
+\node[box, below=0.45cm of n1.south west, anchor=north west] (m1) {Model of how grid frequency falls and recovers};
+\node[keyb, below=0.25cm of m1] (m2) {Model tuned to the two Indian events, each checked on the other};
 \node[box, below=0.25cm of m2] (m3) {500-building area: homes, clinics, pumps; appliance ownership and use};
-\node[box, below=0.25cm of m3] (m4) {Appliance physics: lockout, start surge, room and tank temperature};
+\node[box, below=0.25cm of m3] (m4) {Appliance details: restart wait, start-up surge, room and tank temperature};
 % column 3
-\node[keyb, below=0.45cm of n2.south west, anchor=north west] (c1) {NP-MRD: deficit estimate, nadir prediction, minimum relief};
-\node[keyb, below=0.25cm of c1] (c2) {Customer-first covering knapsack (MILP, HiGHS)};
-\node[keyb, draw=accent2, below=0.25cm of c2] (c3) {Hybrid: nested pre-armed sets with local RoCoF triggers};
-\node[box, below=0.25cm of c3] (c4) {Baselines: AUFLS only, threshold heuristic, edge relays};
+\node[keyb, below=0.45cm of n2.south west, anchor=north west] (c1) {Predictive controller: estimate the shortfall, predict the dip, find the least relief};
+\node[keyb, below=0.25cm of c1] (c2) {Choose appliances so that the fewest homes are touched};
+\node[keyb, draw=accent2, below=0.25cm of c2] (c3) {Pre-armed mode: appliances set in advance, each trips on its own reading};
+\node[box, below=0.25cm of c3] (c4) {Baselines: AUFLS only, simple threshold rule, edge relays};
 % column 4
-\node[box, below=0.45cm of n3.south west, anchor=north west] (e1) {E1--E5: 1,870 paired runs on the 500-building area};
-\node[box, below=0.25cm of e1] (e2) {E6: IEEE 39-bus system in ANDES, full machine dynamics};
-\node[box, below=0.25cm of e2] (e3) {E7: delays and packet loss of the HIL air-conditioner testbed};
+\node[box, below=0.45cm of n3.south west, anchor=north west] (e1) {Tests 1--5: 1,870 paired runs on the 500-building area};
+\node[box, below=0.25cm of e1] (e2) {Test 6: standard IEEE 39-bus grid in the ANDES simulator};
+\node[box, below=0.25cm of e2] (e3) {Test 7: slow, lossy network from an air-conditioner testbed};
 \node[box, below=0.25cm of e3] (e4) {Unit tests, event replays, campus meter check};
 % column 5
 \node[box, below=0.45cm of n4.south west, anchor=north west] (s1) {Browser digital twin of the RVCE campus (67 buildings)};
 \node[box, below=0.25cm of s1] (s2) {Story, compare, explore and results views with each decision's reason};
-\node[box, below=0.25cm of s2] (s3) {IEEE journal manuscript};
+\node[box, below=0.25cm of s2] (s3) {Research paper in IEEE format};
 \node[box, below=0.25cm of s3] (s4) {Open-source simulator, scripts and result files};
 % arrows between columns (between top boxes)
 \foreach \a/\b in {g1/m1, m2/c1, c4/e1, e1/s1}{}

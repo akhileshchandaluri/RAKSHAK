@@ -12,19 +12,19 @@
 \node[mod, below=0.2cm of d2] (d3) {\texttt{facts.json}\\NAAC counts, bill, DG};
 \node[mod, below=0.2cm of d3] (d4) {\texttt{field\_check.py}\\Rajasthan, Khavda events};
 % Column B: simulation core
-\node[mod, right=0.9cm of d1] (c1) {\texttt{grid\_engine.py}\\SFR model, AUFLS, secondary control};
+\node[mod, right=0.9cm of d1] (c1) {\texttt{grid\_engine.py}\\frequency model, AUFLS, recovery};
 \node[mod, below=0.2cm of c1] (c2) {\texttt{fleet\_simulator.py}\\500 buildings, appliances, feeders};
-\node[mod, below=0.2cm of c2] (c3) {\texttt{thermal.py}\\room and tank temperature (ETP)};
+\node[mod, below=0.2cm of c2] (c3) {\texttt{thermal.py}\\room and tank temperature};
 \node[mod, below=0.2cm of c3] (c4) {\texttt{campus.py}\\RVCE buildings as agents};
 % Column C: policies
-\node[keym, right=0.9cm of c1] (p1) {\texttt{nadir\_predictor.py}\\deficit, nadir, minimum relief};
-\node[keym, below=0.2cm of p1] (p2) {\texttt{policies/np\_mrd.py}\\NP-MRD with MILP knapsack};
-\node[keym, draw=accent2, below=0.2cm of p2] (p3) {\texttt{policies/hybrid.py}\\pre-armed ladder, RoCoF trips};
+\node[keym, right=0.9cm of c1] (p1) {Frequency predictor\\shortfall, coming dip, least relief};
+\node[keym, below=0.2cm of p1] (p2) {\texttt{policies/np\_mrd.py}\\predictive controller};
+\node[keym, draw=accent2, below=0.2cm of p2] (p3) {\texttt{policies/hybrid.py}\\pre-armed mode, local trips};
 \node[mod, below=0.2cm of p3] (p4) {\texttt{heuristic.py}, \texttt{edge.py},\\\texttt{comms.py} (delay, loss)};
 % Column D: services/API
 \node[mod, right=0.9cm of p1] (a1) {\texttt{simulation.py}\\scenario runner, benchmarks};
 \node[mod, below=0.2cm of a1] (a2) {\texttt{replay.py}\\scrubbable decision records};
-\node[mod, below=0.2cm of a2] (a3) {\texttt{calibration.py}\\leave-one-event-out fit};
+\node[mod, below=0.2cm of a2] (a3) {\texttt{calibration.py}\\tuning to Indian events};
 \node[mod, below=0.2cm of a3] (a4) {\texttt{main.py} (FastAPI)\\REST + WebSocket \texttt{/ws/telemetry}};
 % Column E: frontend
 \node[mod, right=0.9cm of a1] (f1) {\texttt{world.js}\\three.js scene, 3D tiles};
@@ -44,7 +44,7 @@
 \draw[arr] (L3.east) -- (L4.west);
 \draw[arr] (L4.east) -- node[above, font=\scriptsize, text=inkgrey, align=center]{JSON}(L5.west);
 % benchmarks band below
-\node[mod, text width=8.2cm, below=0.7cm of c4.south west, anchor=north west] (b1) {\texttt{benchmarks/paper\_experiments.py} (E1--E5), \texttt{network\_validation.py} (E6, ANDES 39-bus), \texttt{hil\_channel.py} (E7)};
+\node[mod, text width=8.2cm, below=0.7cm of c4.south west, anchor=north west] (b1) {\texttt{benchmarks/paper\_experiments.py} (tests 1--5), \texttt{network\_validation.py} (test 6, ANDES 39-bus), \texttt{hil\_channel.py} (test 7)};
 \node[mod, text width=3.55cm, right=0.9cm of b1] (b2) {\texttt{results/*.csv, *.json}};
 \node[mod, text width=3.55cm, right=0.9cm of b2] (b3) {\texttt{paper/figures.py}\\figures and macros};
 \draw[arr] (b1) -- (b2); \draw[arr] (b2) -- (b3);
