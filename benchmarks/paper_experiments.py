@@ -1,10 +1,14 @@
 """Experiments for the paper. Every run uses the shared simulation entry point.
 
 E1  main comparison: policy x inertia x contingency x enrollment x seed
-E2  communication robustness: latency x loss for central and hybrid control
+E2  communication robustness: latency x loss for central and hybrid control. As in E7, the
+    loss occurs at 40 s, after arming messages have been resent for 40 s as in steady
+    operation (with the loss at 5 s, arming over a 40 %-loss channel had not settled)
 E3  protection margin sweep (trade-off curve) for NP-MRD
 E4  operator inertia-estimate error for NP-MRD
 E5  sensitivity with the textbook governor gain (K_m = 0.95)
+E8  governor-gain sweep: plant K_m from 0.15 to 0.95 while the operator keeps the
+    calibrated 0.15 (and, for NP-MRD and the hybrid, also with the plant's own gain)
 
 Outputs: benchmarks/results/paper/<experiment>.csv and summary.json with paired
 statistics (mean difference, 95 % Student-t interval, Wilcoxon signed-rank p) across
@@ -32,6 +36,7 @@ from scipy import stats
 from simulation import ScenarioRequest, run_scenario
 
 CALIBRATED_GAIN = 0.15   # leave-one-event-out fit, benchmarks/results/calibration.json
+E2_T_TRIP = 40.0         # s; contingency time in E2 (5 s elsewhere)
 METRICS = ("nadir", "ufls_stages_tripped", "feeder_trips", "critical_energy_not_served_wh",
            "protected_sites_interrupted", "customers_interrupted", "households_curtailed",
            "households_disconnected", "total_unserved_wh", "flexible_unserved_wh",
@@ -42,7 +47,7 @@ METRICS = ("nadir", "ufls_stages_tripped", "feeder_trips", "critical_energy_not_
 def plan(quick=False):
     seeds = range(3 if quick else 10)
     runs = []
-    policies = ("ufls", "rakshak", "edge", "np_mrd", "hybrid")
+    policies = ("ufls", "adaptive_ufls", "rakshak", "edge", "np_mrd", "hybrid")
     for H in ((3,) if quick else (5, 3, 2)):
         for loss in ((0.05,) if quick else (0.02, 0.035, 0.05)):
             for enrollment in ((1.0,) if quick else (0.25, 0.5, 1.0)):
@@ -56,6 +61,7 @@ def plan(quick=False):
             for seed in seeds:
                 for policy in ("np_mrd", "hybrid"):
                     runs.append(("E2", dict(mode=policy, grid_inertia_h=3, generation_loss=0.05, seed=seed,
+                                            t_trip=E2_T_TRIP, t_recover=E2_T_TRIP + 40.0,
                                             mechanical_gain=CALIBRATED_GAIN, comm_latency_s=latency,
                                             comm_jitter_s=latency / 2, comm_loss=loss_p)))
     for margin in ((0.05, 0.2) if quick else (0.0, 0.02, 0.05, 0.1, 0.15, 0.2, 0.3)):
@@ -72,16 +78,38 @@ def plan(quick=False):
                 for policy in policies:
                     runs.append(("E5", dict(mode=policy, grid_inertia_h=H, generation_loss=loss, seed=seed,
                                             mechanical_gain=0.95)))
+    for gain in ((0.15, 0.95) if quick else (0.15, 0.35, 0.55, 0.75, 0.95)):
+        for loss in ((0.05,) if quick else (0.05, 0.10)):
+            for seed in (range(2) if quick else range(6)):
+                for policy in ("ufls", "adaptive_ufls", "rakshak", "np_mrd", "hybrid"):
+                    runs.append(("E8", dict(mode=policy, grid_inertia_h=3, generation_loss=loss, seed=seed,
+                                            mechanical_gain=gain, predictor_gain=CALIBRATED_GAIN)))
+                for policy in ("np_mrd", "hybrid"):
+                    if gain != CALIBRATED_GAIN:
+                        runs.append(("E8", dict(mode=policy, grid_inertia_h=3, generation_loss=loss, seed=seed,
+                                                mechanical_gain=gain, predictor_gain=gain)))
     return runs
 
 
 def execute(job):
     experiment, fields = job
     started = time.time()
-    result = run_scenario(ScenarioRequest(**fields))
+    scenario = ScenarioRequest(**{k: v for k, v in fields.items() if k != "t_trip"})
+    result = run_scenario(scenario, t_trip=fields.get("t_trip"))
     row = {"experiment": experiment, **fields, **{m: result[m] for m in METRICS},
            "runtime_s": round(time.time() - started, 2)}
     return row
+
+
+def _value(text):
+    """CSV cell back to the type it was written from."""
+    if text == "":
+        return None
+    try:
+        number = float(text)
+    except ValueError:
+        return text
+    return int(number) if number.is_integer() and "." not in text and "e" not in text.lower() else number
 
 
 def paired(rows, keys, baseline, challenger, metric):
@@ -125,10 +153,12 @@ def summarise(rows):
                                         for m in ("customers_interrupted", "total_unserved_wh",
                                                   "critical_energy_not_served_wh", "ufls_stages_tripped", "nadir")}
         for baseline, challenger in (("ufls", "np_mrd"), ("rakshak", "np_mrd"), ("ufls", "hybrid"),
-                                     ("rakshak", "hybrid"), ("edge", "hybrid"))
+                                     ("rakshak", "hybrid"), ("edge", "hybrid"), ("adaptive_ufls", "np_mrd"),
+                                     ("adaptive_ufls", "hybrid"), ("ufls", "adaptive_ufls"))
     }
     for experiment, factor in (("E2", ("comm_latency_s", "comm_loss")), ("E3", ("margin_hz",)),
-                               ("E4", ("inertia_error",)), ("E5", ("grid_inertia_h", "generation_loss"))):
+                               ("E4", ("inertia_error",)), ("E5", ("grid_inertia_h", "generation_loss")),
+                               ("E8", ("mechanical_gain", "predictor_gain", "generation_loss"))):
         part = [r for r in rows if r["experiment"] == experiment]
         g = {}
         for r in part:
@@ -146,12 +176,19 @@ def main():
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--quick", action="store_true")
     parser.add_argument("--out", default=str(ROOT / "benchmarks" / "results" / "paper"))
+    parser.add_argument("--only", nargs="*", help="rerun these experiments and keep the others' CSV rows")
     args = parser.parse_args()
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     jobs = plan(args.quick)
+    kept = []
+    if args.only:
+        jobs = [j for j in jobs if j[0] in args.only]
+        for path in sorted(out.glob("E*.csv")):
+            if path.stem not in args.only:
+                kept += [{k: _value(v) for k, v in r.items()} for r in csv.DictReader(open(path))]
     print(f"{len(jobs)} runs", flush=True)
-    rows = []
+    rows = list(kept)
     with Pool(args.workers) as pool:
         for i, row in enumerate(pool.imap_unordered(execute, jobs, chunksize=1), 1):
             rows.append(row)
@@ -159,7 +196,8 @@ def main():
                 print(f"{i}/{len(jobs)}", flush=True)
     rows.sort(key=lambda r: tuple(str(r.get(k)) for k in ("experiment", "mode", "grid_inertia_h", "generation_loss",
                                                            "participation", "comm_latency_s", "comm_loss",
-                                                           "margin_hz", "inertia_error", "seed")))
+                                                           "margin_hz", "inertia_error", "mechanical_gain",
+                                                           "predictor_gain", "seed")))
     fields = sorted({k for r in rows for k in r}, key=lambda k: (k not in ("experiment", "mode"), k))
     for experiment in sorted({r["experiment"] for r in rows}):
         with open(out / f"{experiment}.csv", "w", newline="") as handle:

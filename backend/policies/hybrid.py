@@ -16,7 +16,14 @@ Arming (central, periodic, before any event, over the impaired channel):
   P_(k-1), so each appliance stores the RoCoF the model predicts for P_(k-1),
   measured over the same first 0.2 s window the appliance uses.
 Triggering (local): an armed appliance trips when its own RoCoF measurement is at or
-  below its armed value, i.e. when the observed contingency is at least as large.
+  below its armed value, i.e. when the observed contingency is at least as large. As in
+  RoCoF relays, the trip is supervised: the local frequency must also be at least
+  ``supervision_hz`` (50 mHz) below nominal and the RoCoF condition must hold on two
+  consecutive 50 ms samples, so measurement noise and short transients do not trip
+  appliances. Each level is planned for the delay this supervision implies. Trips are
+  also blocked for ``block_s`` (5 s) after a fault signature: local frequency above
+  nominal + 50 mHz (on the network model, also a bus voltage below 0.8 pu), because the
+  governor swing after a cleared fault would otherwise look like a loss of generation.
 Refinement (central): NP-MRD continues as usual; it restores surplus relief and adds
   more if needed, subject to channel latency and loss.
 """
@@ -30,12 +37,27 @@ from policies.np_mrd import NadirPredictivePolicy
 LEVELS_PU = tuple(round(0.01 * k, 2) for k in range(1, 31))   # 0.01 ... 0.30
 
 
+def trip_delay(observer, level, detection_s, supervision_hz, step_s=0.05):
+    """Time after a contingency of ``level`` pu at which supervised local triggers act: the
+    predicted frequency must first fall ``supervision_hz`` below nominal, plus one sample of
+    persistence; never earlier than the detection delay."""
+    if supervision_hz <= 0:
+        return detection_s
+    path = np.asarray(observer.trajectory(level, 5.0, step_s))
+    below = np.nonzero(path <= observer.f0 - supervision_hz)[0]
+    if len(below) == 0:
+        return 5.0
+    return max(detection_s, float(below[0]) * step_s + step_s)
+
+
 class HybridPolicy(NadirPredictivePolicy):
     name = "hybrid"
 
-    def __init__(self, arm_period_s=60.0, resend_period_s=1.0, detection_s=0.25, **options):
+    def __init__(self, arm_period_s=60.0, resend_period_s=1.0, detection_s=0.25, supervision_hz=0.05,
+                 persistence=2, block_s=5.0, **options):
         super().__init__(**options)
         self.arm_period_s, self.resend_period_s, self.detection_s = arm_period_s, resend_period_s, detection_s
+        self.supervision_hz, self.persistence, self.block_s = supervision_hz, persistence, block_s
 
     def reset(self, fleet, cfg):
         super().reset(fleet, cfg)
@@ -46,6 +68,8 @@ class HybridPolicy(NadirPredictivePolicy):
         self.armed_rocof = np.full(len(self.pairs), -np.inf)     # -inf = not armed
         self.offset = np.array([b.local_freq_offset for b, _ in self.pairs])
         self.history = []
+        self.streak = np.zeros(len(self.pairs), dtype=int)
+        self.blocked_until = -np.inf
         self.next_arm = 0.0
         self.next_resend = 0.0
         self.plan = {}
@@ -53,7 +77,7 @@ class HybridPolicy(NadirPredictivePolicy):
 
     # ---------------------------------------------------------------- arming
     def _plan(self, fleet, now):
-        observer = SFRObserver(self.cfg, inertia_error=self.inertia_error)
+        observer = SFRObserver(self.model_cfg, inertia_error=self.inertia_error)
         observer.set_equilibrium(self.cfg.f0)
         observer.update(0.0, self.cfg.f0, 0.0)
         target = self.threshold_hz + self.margin_hz
@@ -63,7 +87,8 @@ class HybridPolicy(NadirPredictivePolicy):
         for level in LEVELS_PU:
             max_pu = sum(d.base_w for _, d in candidates) / fleet.baseline_macro_w
             observer.p_net_history = [(0.0, level)]
-            relief_pu, _, _ = observer.minimum_relief(target, max(max_pu, 1e-6), delay_s=self.detection_s)
+            delay = trip_delay(observer, level, self.detection_s, self.supervision_hz)
+            relief_pu, _, _ = observer.minimum_relief(target, max(max_pu, 1e-6), delay_s=delay)
             need_w = relief_pu * fleet.baseline_macro_w - armed_w
             trajectory = observer.trajectory(level, 0.25)
             rocof = (trajectory[4] - trajectory[0]) / 0.2   # first 0.2 s window, as measured locally
@@ -96,6 +121,7 @@ class HybridPolicy(NadirPredictivePolicy):
 
     def on_step(self, fleet, now, frequency):
         self.observer.track(now, frequency)
+        self.local_hz = frequency
         for payload in self.channel.due(now):
             if payload[0] == "arm":
                 self.armed_rocof[self.index[id(payload[2])]] = payload[3]
@@ -107,7 +133,12 @@ class HybridPolicy(NadirPredictivePolicy):
         if len(self.history) < 5 or self.event_t is not None and now - self.event_t > 3.0:
             return
         local_rocof = (self.history[-1] - self.history[0]) / 0.2
-        trip = np.nonzero(local_rocof < self.armed_rocof)[0]
+        if self.supervision_hz > 0 and frequency > self.cfg.f0 + self.supervision_hz:
+            self.blocked_until = now + self.block_s
+        hit = ((local_rocof < self.armed_rocof) & (frequency <= self.cfg.f0 - self.supervision_hz)
+               & (now >= self.blocked_until))
+        self.streak = np.where(hit, self.streak + 1, 0)
+        trip = np.nonzero(self.streak >= self.persistence)[0]
         armed_value = self.armed_rocof.copy()
         count = 0
         tripped = []

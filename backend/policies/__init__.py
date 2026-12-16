@@ -19,6 +19,9 @@ def make_policy(name, **options):
     if name == "hybrid":
         from policies.hybrid import HybridPolicy
         return HybridPolicy(**options)
+    if name == "adaptive_ufls":
+        from policies.adaptive_ufls import AdaptiveUFLS
+        return AdaptiveUFLS()
     if name == "edge":
         from policies.edge import EdgePolicy
         return EdgePolicy()

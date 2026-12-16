@@ -36,14 +36,16 @@ from simulation import ScenarioRequest, run_scenario
 OUT = Path(__file__).resolve().parent / "figures"
 RES = ROOT / "benchmarks" / "results"
 
-POLICY = {"ufls": "AUFLS only", "rakshak": "Threshold heuristic", "edge": "Edge relays",
-          "np_mrd": "NP-MRD", "hybrid": "Hybrid (pre-armed)"}
-SHORT = {"ufls": "AUFLS", "rakshak": "Heuristic", "edge": "Edge", "np_mrd": "NP-MRD", "hybrid": "Hybrid"}
+POLICY = {"ufls": "AUFLS only", "adaptive_ufls": "Adaptive AUFLS", "rakshak": "Threshold heuristic",
+          "edge": "Edge relays", "np_mrd": "NP-MRD", "hybrid": "Hybrid (pre-armed)"}
+SHORT = {"ufls": "AUFLS", "adaptive_ufls": "Adaptive", "rakshak": "Heuristic", "edge": "Edge", "np_mrd": "NP-MRD",
+         "hybrid": "Hybrid"}
 INK, INK2 = "#1f1f1f", "#5c5c5c"
 BLUE, ORANGE = "#257de0", "#e0621b"
-COLORS = {"ufls": "#3d3d3d", "rakshak": "#8a8a8a", "edge": "#b9b9b9", "np_mrd": BLUE, "hybrid": ORANGE}
-STYLE = {"ufls": "-", "rakshak": "-.", "edge": ":", "np_mrd": "-", "hybrid": "--"}
-HATCH = {"ufls": "", "rakshak": "////", "edge": "....", "np_mrd": "", "hybrid": ""}
+COLORS = {"ufls": "#3d3d3d", "adaptive_ufls": "#6e6e6e", "rakshak": "#8a8a8a", "edge": "#b9b9b9",
+          "np_mrd": BLUE, "hybrid": ORANGE}
+STYLE = {"ufls": "-", "adaptive_ufls": (0, (5, 1.5)), "rakshak": "-.", "edge": ":", "np_mrd": "-", "hybrid": "--"}
+HATCH = {"ufls": "", "adaptive_ufls": "xxxx", "rakshak": "////", "edge": "....", "np_mrd": "", "hybrid": ""}
 
 plt.rcParams.update({
     "font.family": "serif", "font.serif": ["DejaVu Serif"], "font.size": 7.5,
@@ -211,24 +213,24 @@ def fig_customers(summary):
     rows = [r for r in summary["E1_means"] if r["enrollment"] == 1.0]
     cases = sorted({(r["H"], r["loss"]) for r in rows}, key=lambda k: (-k[0], k[1]))
     policies = list(POLICY)
-    fig, ax = plt.subplots(figsize=(COL * 2.05, 1.75))
+    fig, ax = plt.subplots(figsize=(COL * 2.05, 1.95))
     width = 0.82 / len(policies)
     for j, p in enumerate(policies):
         vals = [next((r["customers_interrupted"] for r in rows if (r["H"], r["loss"]) == c and r["policy"] == p), 0)
                 for c in cases]
         ax.bar(np.arange(len(cases)) + (j - (len(policies) - 1) / 2) * width, vals, width * 0.86,
                color=COLORS[p], hatch=HATCH[p], edgecolor="white", linewidth=0.3, label=POLICY[p])
-    ax.set_xticks(range(len(cases)), [f"H = {h:g} s, {l * 100:g} %" for h, l in cases], fontsize=6.3)
+    ax.set_xticks(range(len(cases)), [f"$H$ = {h:g} s\n{l * 100:g} % loss" for h, l in cases], fontsize=6.3)
     ax.set_ylabel("customers interrupted")
     ax.grid(axis="x", visible=False)
-    ax.legend(ncol=5, loc="upper left", bbox_to_anchor=(0, 1.12))
+    ax.legend(ncol=3, loc="lower center", bbox_to_anchor=(0.5, 1.0), columnspacing=1.2, handlelength=1.6)
     save(fig, "customers")
 
 
 def fig_comm(summary):
     rows = summary["E2_means"]
     losses = sorted({r["comm_loss"] for r in rows})
-    fig, axes = plt.subplots(1, 2, figsize=(COL * 2.05, 1.65))
+    fig, axes = plt.subplots(1, 2, figsize=(COL * 2.05, 1.95))
     markers = ["o", "s", "^"]
     for metric, ax, label, tag in (("customers_interrupted", axes[0], "customers interrupted", "(a)"),
                                    ("ufls_stages_tripped", axes[1], "AUFLS stages operated", "(b)")):
@@ -239,8 +241,9 @@ def fig_comm(summary):
                         alpha=1 - 0.22 * k, label=f"{SHORT[p]}, {loss * 100:g} % packet loss")
         ax.set_xlabel("one-way command latency (s)"); ax.set_ylabel(label)
         ax.set_title(f"{tag} {label}")
-    axes[0].legend(ncol=2, fontsize=5.8, loc="upper left")
-    fig.tight_layout(w_pad=1.5)
+    handles, labels = axes[0].get_legend_handles_labels()
+    fig.legend(handles, labels, ncol=3, fontsize=5.8, loc="lower center", bbox_to_anchor=(0.5, 0.0))
+    fig.tight_layout(w_pad=1.5, rect=(0, 0.15, 1, 1))
     save(fig, "communication")
 
 
@@ -289,11 +292,12 @@ def fig_hil(hil):
 
 def fig_network(traces, rows):
     """E6: COI frequency for the focus case and calibration of the predictor."""
-    fig, axes = plt.subplots(1, 2, figsize=(COL * 2.05, 1.85), gridspec_kw={"width_ratios": [1.35, 1]})
+    fig, axes = plt.subplots(1, 2, figsize=(COL * 2.05, 2.05), gridspec_kw={"width_ratios": [1.35, 1]})
     ax = axes[0]
-    spec = [("none", "no action, no protection", "#b0b0b0", "-", 0.03),
+    spec = [("none", "no action, no protection", "#b0b0b0", "-", -0.02),
             ("aufls", "AUFLS only", COLORS["ufls"], "-", 0.03),
-            ("np_mrd_nadir", None, BLUE, ":", 0), ("np_mrd_trajectory", "NP-MRD (both predictors)", BLUE, "-", -0.03),
+            ("np_mrd_first_published", "NP-MRD, first design", "#9cc3ef", (0, (1.2, 1.2)), 0.03),
+            ("np_mrd_trajectory", "NP-MRD", BLUE, "-", 0.012),
             ("hybrid_trajectory", "Hybrid", ORANGE, "--", 0.03)]
     for key, label, color, ls, dy in spec:
         if key not in traces:
@@ -305,7 +309,7 @@ def fig_network(traces, rows):
             ax.text(28.6, end + dy, label, ha="right", va="bottom" if dy >= 0 else "top", fontsize=6, color=INK)
     stage_lines(ax, 28.6, label=False)
     ax.text(9.0, 49.4 - 0.015, "AUFLS stage 1, 49.4 Hz", va="top", fontsize=5.8, color=INK2)
-    ax.set_xlim(-0.5, 29); ax.set_ylim(49.1, 50.9)
+    ax.set_xlim(-0.5, 29); ax.set_ylim(48.98, 50.9)
     ax.set_xlabel("time after the contingency (s)"); ax.set_ylabel("COI frequency (Hz)")
     ax.set_title("(a) IEEE 39-bus, $H$ = 3 s, 5 % loss at bus 16")
     ax = axes[1]
@@ -323,6 +327,62 @@ def fig_network(traces, rows):
     ax.legend(loc="upper left", fontsize=5.8)
     fig.tight_layout(w_pad=1.5)
     save(fig, "network")
+
+
+def fig_gain(summary):
+    """E8: customers interrupted and AUFLS stages vs the plant's governor gain, with the
+    operator's predictor kept at the calibrated gain (solid) or set to the plant's (dotted)."""
+    rows = summary.get("E8_means")
+    if not rows:
+        return
+    cal = summary["protocol"]["calibrated_mechanical_gain"]
+    losses = sorted({r["generation_loss"] for r in rows})
+    fig, axes = plt.subplots(1, len(losses), figsize=(COL * 2.05, 2.0), sharey=False)
+    axes = np.atleast_1d(axes)
+    for ax, loss, tag in zip(axes, losses, "abcd"):
+        for p in ("ufls", "adaptive_ufls", "rakshak", "np_mrd", "hybrid"):
+            pts = sorted((r["mechanical_gain"], r["customers_interrupted"]) for r in rows
+                         if r["policy"] == p and r["generation_loss"] == loss and abs(r["predictor_gain"] - cal) < 1e-9)
+            if pts:
+                ax.plot(*zip(*pts), ls=STYLE[p], color=COLORS[p], marker="o", ms=2.6, mfc="white", mew=0.6,
+                        label=SHORT[p])
+            if p in ("np_mrd", "hybrid"):
+                m = sorted((r["mechanical_gain"], r["customers_interrupted"]) for r in rows
+                           if r["policy"] == p and r["generation_loss"] == loss
+                           and abs(r["predictor_gain"] - r["mechanical_gain"]) < 1e-9)
+                if m:
+                    ax.plot(*zip(*m), ls=":", color=COLORS[p], lw=0.9,
+                            label=f"{SHORT[p]}, predictor knows $K_m$")
+        ax.set_xlabel("plant governor gain $K_m$")
+        ax.set_ylabel("customers interrupted")
+        ax.set_title(f"({tag}) {loss * 100:g} % generation loss, $H$ = 3 s")
+    handles, labels = axes[0].get_legend_handles_labels()
+    fig.legend(handles, labels, ncol=4, fontsize=5.8, loc="lower center", bbox_to_anchor=(0.5, 0.0))
+    fig.tight_layout(w_pad=1.5, rect=(0, 0.15, 1, 1))
+    save(fig, "gain_sweep")
+
+
+def fig_recovery(traces):
+    """E6 recovery: COI frequency over 90 s with secondary control and staged reclosing."""
+    if not traces:
+        return
+    fig, ax = plt.subplots(figsize=(COL * 2.05, 1.75))
+    spec = [("aufls", "AUFLS only", COLORS["ufls"], "-"), ("adaptive_ufls", "Adaptive AUFLS", COLORS["adaptive_ufls"],
+                                                             STYLE["adaptive_ufls"]),
+            ("np_mrd", "NP-MRD", BLUE, "-"), ("hybrid", "Hybrid", ORANGE, "--")]
+    for key, label, color, ls in spec:
+        if key not in traces:
+            continue
+        tr = np.array(traces[key])
+        ax.plot(tr[:, 0] - 1.0, tr[:, 1], color=color, ls=ls, label=label)
+    stage_lines(ax, 88, label=False)
+    ax.axhline(49.9, color=INK2, lw=0.4, ls=(0, (1, 2)))
+    ax.text(88, 49.9 - 0.008, "49.90 Hz: reclosing allowed", ha="right", va="top", fontsize=5.6, color=INK2)
+    ax.text(88, 49.4 - 0.012, "AUFLS stage 1", ha="right", va="top", fontsize=5.6, color=INK2)
+    ax.set_xlim(-1, 89); ax.set_ylim(49.25, 50.08)
+    ax.set_xlabel("time after the contingency (s)"); ax.set_ylabel("COI frequency (Hz)")
+    ax.legend(ncol=4, loc="lower center", bbox_to_anchor=(0.5, 1.0), fontsize=6)
+    save(fig, "recovery")
 
 
 # ---------------------------------------------------------------- macros
@@ -345,7 +405,8 @@ def write_macros(summary, calibration, extra):
         vals = [r[metric] for r in (sel or e1) if r["policy"] == policy]
         return float(np.mean(vals)) if vals else float("nan")
 
-    names = {"ufls": "Aufls", "rakshak": "Heur", "edge": "Edge", "np_mrd": "Npmrd", "hybrid": "Hybrid"}
+    names = {"ufls": "Aufls", "adaptive_ufls": "Adaptive", "rakshak": "Heur", "edge": "Edge", "np_mrd": "Npmrd",
+             "hybrid": "Hybrid"}
     text = "% Generated by paper/figures.py. Do not edit.\n"
     text += macro("RunsMain", sum(r["n"] for r in e1))
     text += macro("SeedsMain", max(r["n"] for r in e1))
@@ -372,9 +433,12 @@ def write_macros(summary, calibration, extra):
     text += macro("RatioAuflsNp", f"{ratio:.1f}")
     ratio = mean_over("rakshak", "customers_interrupted") / max(mean_over("np_mrd", "customers_interrupted"), 1e-9)
     text += macro("RatioHeurNp", f"{ratio:.1f}")
+    ratio = mean_over("adaptive_ufls", "customers_interrupted") / max(mean_over("np_mrd", "customers_interrupted"), 1e-9)
+    text += macro("RatioAdaptiveNp", f"{ratio:.1f}")
     for name, key in (("NpVsAufls", "np_mrd_vs_ufls"), ("NpVsHeur", "np_mrd_vs_rakshak"),
+                      ("NpVsAdaptive", "np_mrd_vs_adaptive_ufls"), ("AdaptiveVsAufls", "adaptive_ufls_vs_ufls"),
                       ("HyVsAufls", "hybrid_vs_ufls"), ("HyVsHeur", "hybrid_vs_rakshak"), ("HyVsEdge", "hybrid_vs_edge")):
-        r = summary["E1_paired"][key]["customers_interrupted"]
+        r = summary["E1_paired"].get(key, {}).get("customers_interrupted")
         if r:
             text += macro(f"Cust{name}", f"{r['mean_difference']:.1f}")
             text += macro(f"Cust{name}Lo", f"{r['ci95'][0]:.1f}")
@@ -405,6 +469,17 @@ def write_macros(summary, calibration, extra):
     np_rows = [r for r in e2 if r["policy"] == "np_mrd"]
     np_all = next((L for L in lats if all(r["ufls_stages_tripped"] > 0 for r in np_rows if r["comm_latency_s"] == L)), None)
     text += macro("NpAllStageLatency", "none" if np_all is None else f"{np_all:g}")
+    safe = [L for L in lats if all(r["ufls_stages_tripped"] == 0 for r in np_rows if r["comm_latency_s"] == L)]
+    safe_max = max((L for L in safe if all(x in safe for x in lats if x <= L)), default=None)
+    if safe_max is not None:
+        text += macro("NpSafeLatency", f"{safe_max:g}")
+        nxt = min((L for L in lats if L > safe_max), default=None)
+        if nxt is not None:
+            st = [r["ufls_stages_tripped"] for r in np_rows if r["comm_latency_s"] == nxt]
+            text += macro("NpNextLatency", f"{nxt:g}")
+            text += macro("NpNextStagesMax", f"{max(st):.1f}")
+            text += macro("NpNextCleanLoss", f"{max(r['comm_loss'] for r in np_rows if r['comm_latency_s'] == nxt and r['ufls_stages_tripped'] == 0) * 100:g}" if any(r['ufls_stages_tripped'] == 0 for r in np_rows if r['comm_latency_s'] == nxt) else "none")
+    text += macro("HyMaxNadirMinComm", f"{min(r['nadir'] for r in e2 if r['policy'] == 'hybrid'):.3f}")
     below = [r for r in np_rows if (np_all is None or r["comm_latency_s"] < np_all) and r["ufls_stages_tripped"] > 0]
     text += macro("NpBelowStageCombos", str(len(below)))
     if np_all is not None:
@@ -499,11 +574,138 @@ def network_macros(net, rows):
     ratio = [num(r["rocof_min"]) / num(r["rocof_max"]) for r in none if num(r["rocof_max"]) not in (None, 0.0)]
     out["NetRocofRatioMax"] = f"{max(ratio):.1f}" if ratio else "n/a"
     out["NetUncNadirMin"] = f"{min(num(r['bus_nadir']) for r in none):.3f}"
-    trips = [num(r["first_trip_s"]) for r in rows if r["policy"] == "hybrid" and num(r["first_trip_s"]) is not None]
+    trips = [num(r["first_trip_s"]) for r in rows if r.get("variant") in ("hybrid_nadir", "hybrid_trajectory")
+             and num(r["first_trip_s"]) is not None]
     out["NetFirstTripMax"] = f"{max(trips):.2f}" if trips else "n/a"
     out["NetFirstTripMean"] = f"{np.mean(trips):.2f}" if trips else "n/a"
     oracle = [v for v in s["oracle_relief"].values() if v]
     out["NetOracleCases"] = len(oracle)
+    return out
+
+
+def network_extra_macros(s):
+    """E6 ablation, false-trip and recovery macros."""
+    out = {}
+    for key, tag in (("adaptive_ufls", "Adaptive"), ("np_mrd_first_published", "NpFirst"),
+                     ("np_mrd_load_mean", "NpLoadMean"), ("hybrid_unsupervised", "HyUnsup"), ("hybrid_noise", "HyNoise")):
+        g = s.get(key)
+        if not g:
+            continue
+        out[f"Net{tag}Runs"] = g["runs"]
+        out[f"Net{tag}Aufls"] = g["runs_with_aufls"]
+        out[f"Net{tag}Over"] = g["runs_peak_above_50_05"]
+        out[f"Net{tag}Peak"] = f"{g['max_peak']:.2f}"
+        out[f"Net{tag}MinNadir"] = f"{g['min_bus_nadir']:.3f}"
+        out[f"Net{tag}MeanNadir"] = f"{g['mean_bus_nadir']:.3f}"
+        out[f"Net{tag}Relief"] = f"{g['mean_relief_pu'] * 100:.2f}"
+        out[f"Net{tag}AuflsPu"] = f"{g['mean_aufls_pu'] * 100:.2f}"
+        out[f"Net{tag}Oracle"] = "n/a" if g["relief_over_oracle"] is None else f"{g['relief_over_oracle']:.2f}"
+    words = {"fault": "Fault", "line": "Line", "spike": "Spike", "noise": "Noise"}
+    tags = {"aufls": "Aufls", "adaptive_ufls": "Adaptive", "np_mrd": "Np", "hybrid": "Hy", "hybrid_unsupervised": "HyUnsup"}
+    ft = s.get("false_trips", {})
+    total_sup = total_unsup = runs_sup = runs_unsup = 0
+    for key, g in ft.items():
+        event, variant = key.split("_", 1)
+        tag = f"Ft{words[event]}{tags[variant]}"
+        out[f"{tag}Runs"] = g["runs"]
+        out[f"{tag}TripRuns"] = g["runs_with_appliance_trips"]
+        out[f"{tag}MaxTrip"] = f"{g['max_tripped_pu'] * 100:.1f}"
+        out[f"{tag}Central"] = g["runs_with_central_relief"]
+        out[f"{tag}Aufls"] = g["runs_with_aufls"]
+        out[f"{tag}Peak"] = f"{g['max_peak']:.2f}"
+        if variant == "hybrid":
+            total_sup += g["runs_with_appliance_trips"]; runs_sup += g["runs"]
+        if variant == "hybrid_unsupervised":
+            total_unsup += g["runs_with_appliance_trips"]; runs_unsup += g["runs"]
+    if ft:
+        out["FtRuns"] = runs_sup
+        out["FtHyTripRuns"] = total_sup
+        out["FtHyUnsupTripRuns"] = total_unsup
+        out["FtAllRuns"] = sum(g["runs"] for g in ft.values())
+        out["FtAuflsAny"] = sum(g["runs_with_aufls"] for g in ft.values())
+    rec = s.get("recovery", {})
+    for key, tag in (("aufls", "Aufls"), ("adaptive_ufls", "Adaptive"), ("np_mrd", "Np"), ("hybrid", "Hy")):
+        g = rec.get(key)
+        if not g:
+            continue
+        out[f"Rec{tag}Runs"] = g["runs"]
+        out[f"Rec{tag}FeederMin"] = f"{g['mean_feeder_pu_min'] * 100:.2f}"
+        out[f"Rec{tag}ApplMin"] = f"{g['mean_appliance_pu_min'] * 100:.2f}"
+        out[f"Rec{tag}MinHz"] = f"{g['min_hz_during_reclosing']:.3f}"
+        out[f"Rec{tag}Retrips"] = g["aufls_after_reclosing"]
+        out[f"Rec{tag}Done"] = "n/a" if g["mean_all_restored_s"] is None else f"{g['mean_all_restored_s']:.0f}"
+        out[f"Rec{tag}DoneRuns"] = g["all_restored_runs"]
+    if rec:
+        out["RecMinHz"] = f"{min(g['min_hz_during_reclosing'] for g in rec.values()):.3f}"
+        out["RecRetrips"] = sum(g["aufls_after_reclosing"] for g in rec.values())
+        out["RecRuns"] = sum(g["runs"] for g in rec.values())
+    out["NetAllRuns"] = s.get("runs", "n/a")
+    out["NetRuntime"] = s.get("runtime_min", "n/a")
+    return out
+
+
+def gain_macros(summary):
+    """E8: governor-gain sweep."""
+    rows = summary.get("E8_means")
+    if not rows:
+        return {}
+    cal = summary["protocol"]["calibrated_mechanical_gain"]
+    out = {"GainRuns": sum(r["n"] for r in rows)}
+    gains = sorted({r["mechanical_gain"] for r in rows})
+    out["GainMin"], out["GainMax"] = f"{min(gains):.2f}", f"{max(gains):.2f}"
+    for p in ("ufls", "adaptive_ufls", "rakshak", "np_mrd", "hybrid"):
+        sel = [r for r in rows if r["policy"] == p and abs(r["predictor_gain"] - cal) < 1e-9]
+        if not sel:
+            continue
+        tag = SHORT[p].replace("-", "")
+        out[f"Gain{tag}Stages"] = f"{max(r['ufls_stages_tripped'] for r in sel):.2f}"
+        out[f"Gain{tag}CustMax"] = f"{max(r['customers_interrupted'] for r in sel):.1f}"
+        out[f"Gain{tag}CustMin"] = f"{min(r['customers_interrupted'] for r in sel):.1f}"
+        out[f"Gain{tag}CustMean"] = f"{np.mean([r['customers_interrupted'] for r in sel]):.1f}"
+    for p in ("np_mrd", "hybrid"):
+        sel = [r for r in rows if r["policy"] == p and abs(r["predictor_gain"] - r["mechanical_gain"]) < 1e-9
+               and r["mechanical_gain"] != cal]
+        if sel:
+            tag = SHORT[p].replace("-", "")
+            out[f"Gain{tag}MatchedCustMean"] = f"{np.mean([r['customers_interrupted'] for r in sel]):.1f}"
+            out[f"Gain{tag}MatchedStages"] = f"{max(r['ufls_stages_tripped'] for r in sel):.2f}"
+            mis = [r for r in rows if r["policy"] == p and abs(r["predictor_gain"] - cal) < 1e-9 and r["mechanical_gain"] != cal]
+            out[f"Gain{tag}MisCustMean"] = f"{np.mean([r['customers_interrupted'] for r in mis]):.1f}"
+    worst = max((r for r in rows if r["policy"] in ("np_mrd", "hybrid")), key=lambda r: r["ufls_stages_tripped"])
+    out["GainWorstStages"] = f"{worst['ufls_stages_tripped']:.2f}"
+    return out
+
+
+def scal_macros(path):
+    if not path.exists():
+        return {}
+    s = json.loads(path.read_text())
+    fmt = lambda v: f"{v:,}".replace(",", "{,}")
+    out = {"ScalReliefMs": f"{s['relief_search_s'] * 1000:.0f}"}
+    names = {1000: "OneK", 2000: "TwoK", 10000: "TenK", 50000: "FiftyK", 100000: "HundredK", 200000: "TwoHundredK"}
+    for r in s["rows"]:
+        tag = names.get(r["appliances"])
+        if not tag:
+            continue
+        out[f"Scal{tag}Select"] = f"{r['knapsack_s']:.2f}"
+        out[f"Scal{tag}Plan"] = f"{r['arming_plan_s']:.1f}"
+        out[f"Scal{tag}Cust"] = fmt(r["customers_chosen"])
+        out[f"Scal{tag}Exact"] = fmt(r["exact_min_customers"])
+        out[f"Scal{tag}Greedy"] = fmt(r["greedy_customers"])
+        out[f"Scal{tag}Lp"] = f"{r['lp_bound_customers']:.1f}"
+        out[f"Scal{tag}Customers"] = fmt(r["customers"])
+        if r.get("full_milp_s") is not None:
+            out[f"Scal{tag}Milp"] = f"{r['full_milp_s']:.1f}"
+            out[f"Scal{tag}MilpCust"] = fmt(r["full_milp_customers"])
+    small, big = s["rows"][0], s["rows"][-1]
+    out["ScalSmallN"] = fmt(small["appliances"])
+    out["ScalMaxN"] = fmt(big["appliances"])
+    out["ScalMaxSelect"] = f"{big['knapsack_s']:.2f}"
+    out["ScalMaxPlan"] = f"{big['arming_plan_s']:.1f}"
+    out["ScalMaxCust"] = fmt(big["customers_chosen"])
+    out["ScalAllExact"] = "all" if all(r["customers_chosen"] == r["exact_min_customers"] for r in s["rows"]) else "not all"
+    exact = [r for r in s["rows"] if r["method"] == "milp"]
+    out["ScalExactLimit"] = fmt(max(r["appliances"] for r in exact)) if exact else "n/a"
     return out
 
 
@@ -599,6 +801,9 @@ def main():
         for p, v in nadirs.items():
             extra[f"Traj{SHORT[p].replace('-', '')}Nadir"] = f"{v:.3f}"
     fig_customers(summary)
+    fig_gain(summary)
+    extra.update(gain_macros(summary))
+    extra.update(scal_macros(RES / "scalability" / "summary.json"))
     fig_comm(summary)
     fig_margin(summary)
     net_dir = RES / "network"
@@ -612,6 +817,22 @@ def main():
         traces = json.loads((net_dir / "traces_H3_bus16_5pct.json").read_text())
         fig_network(traces, rows)
         extra.update(network_macros(net, rows))
+        extra.update(network_extra_macros(net))
+        ft_csv = net_dir / "E6_false_trips.csv"
+        if ft_csv.exists():
+            acted = {}
+            for r in read_csv(ft_csv):
+                hit = num(r["aufls_ops"]) > 0 or num(r["relief_pu"]) > 0 or num(r["tripped_pu"]) > 0
+                acted.setdefault(r["variant"], []).append(hit)
+            tags = {"aufls": "Aufls", "adaptive_ufls": "Adaptive", "np_mrd": "Np", "hybrid": "Hy",
+                    "hybrid_unsupervised": "HyUnsup"}
+            for variant, hits in acted.items():
+                if variant in tags:
+                    extra[f"FtAct{tags[variant]}"] = sum(hits)
+                    extra["FtActRuns"] = len(hits)
+        rec = net_dir / "recovery_traces_H3_bus16_5pct.json"
+        if rec.exists():
+            fig_recovery(json.loads(rec.read_text()))
     hil_dir = RES / "hil_channel"
     if (hil_dir / "summary.json").exists():
         hil = json.loads((hil_dir / "summary.json").read_text())

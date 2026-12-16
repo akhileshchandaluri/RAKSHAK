@@ -205,6 +205,15 @@ def paper_results():
     return _json.loads(path.read_text())
 
 
+@app.get("/api/network-results")
+def network_results():
+    path = Path(__file__).resolve().parents[1] / "benchmarks" / "results" / "network" / "summary.json"
+    if not path.exists():
+        raise HTTPException(404, "Run benchmarks/network_validation.py first")
+    import json as _json
+    return _json.loads(path.read_text())
+
+
 @app.get("/api/calibration")
 def calibration_results():
     path = Path(__file__).resolve().parents[1] / "benchmarks" / "results" / "calibration.json"

@@ -18,6 +18,12 @@ This file lists every model in Rakshak v2, the source it comes from, and what is
 | First-order ETP thermal model, C and R | `thermal.py` | Callaway 2009; Mathieu, Koch, Callaway, IEEE TPWRS 28(1), 2013 |
 | Pre-armed relief, local trigger | `policies/hybrid.py` | Special protection schemes, Anderson & LeReverend, IEEE TPWRS 11(3), 1996 |
 | Decentralised relays (baseline) | `policies/edge.py` | Molina-García, Bouffard, Kirschen, IEEE TPWRS 26(1), 2011; Short et al. 2007 |
+| Adaptive AUFLS (baseline): stages sized from the initial RoCoF, $2H|\dot f|/f_0$ split equally | `policies/adaptive_ufls.py` | V. V. Terzija, IEEE TPWRS 21(3), 2006 |
+| Supervised local trips: f ≤ 49.95 Hz, two successive samples, 5 s block after f > 50.05 Hz or V < 0.8 pu | `policies/hybrid.py`, `benchmarks/network_validation.py` | Usual RoCoF-relay supervision; the settings are our assumptions |
+| Relief in flight counted until the 1 s deficit average has absorbed it; least relief reaching the best attainable minimum when the target is out of reach | `policies/np_mrd.py` | Design rules of this project (fixes found in the 39-bus study) |
+| Restore commands older than 5 s obeyed only at ≥ 49.90 Hz | `policies/np_mrd.py` | Design rule; threshold is the IEGC normal band |
+| Secondary control and staged reclosing on the 39-bus system | `benchmarks/network_validation.py` | Integral control with bias D + K_m/R (Kundur 1994, ch. 11); 1 % steps every 2 s are our assumption |
+| Flexible-appliance ownership context | `fleet_simulator.py` | BEE and CLASP, *Residential Energy Consumption Patterns and Appliance Ownership in India*, May 2026 (AC in 53 % of upper-class, 17 % of urban homes) |
 | AUFLS stages and relief | `GridConfig` | SRPC task-force report, 27 March 2024 |
 | Normal frequency band 49.90–50.05 Hz | UI, restoration | CERC IEGC |
 | Fairness | `simulation.service_metrics` | Jain, Chiu, Hawe, DEC-TR-301, 1984 |

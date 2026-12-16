@@ -12,8 +12,8 @@ from nilm_engine import NILMDisaggregator
 from policies import make_policy
 from thermal import THERMAL_SPECS, ThermalState
 
-MODES = ("none", "ufls", "rakshak", "rakshak_unstaggered", "np_mrd", "edge", "hybrid")
-PolicyName = Literal["none", "ufls", "rakshak", "rakshak_unstaggered", "np_mrd", "edge", "hybrid"]
+MODES = ("none", "ufls", "adaptive_ufls", "rakshak", "rakshak_unstaggered", "np_mrd", "edge", "hybrid")
+PolicyName = Literal["none", "ufls", "adaptive_ufls", "rakshak", "rakshak_unstaggered", "np_mrd", "edge", "hybrid"]
 DURATION = 270.0
 
 
@@ -36,6 +36,8 @@ class ScenarioRequest(BaseModel):
     margin_hz: float = Field(default=0.05, ge=0.0, le=0.5)
     actuation_delay_s: float = Field(default=0.0, ge=0.0, le=5.0)
     inertia_error: float = Field(default=0.0, ge=-0.5, le=0.5)
+    # Operator's governor gain when it differs from the plant's (E8 gain sweep); None = same.
+    predictor_gain: float | None = Field(default=None, ge=0.01, le=1.0)
     # Outdoor temperature for comfort accounting. 32 degC is close to the April mean
     # daily maximum for Bengaluru in IMD climatological normals.
     ambient_c: float = Field(default=32.0, ge=10, le=48)
@@ -102,7 +104,8 @@ class SimulationController:
             return {}
         return {"margin_hz": sc.margin_hz, "actuation_delay_s": sc.actuation_delay_s,
                 "inertia_error": sc.inertia_error, "comm_latency_s": sc.comm_latency_s,
-                "comm_jitter_s": sc.comm_jitter_s, "comm_loss": sc.comm_loss, "seed": sc.seed}
+                "comm_jitter_s": sc.comm_jitter_s, "comm_loss": sc.comm_loss, "seed": sc.seed,
+                "predictor_gain": sc.predictor_gain}
 
     @property
     def complete(self):
@@ -295,13 +298,15 @@ class SimulationController:
         return snapshot
 
 
-def run_scenario(scenario, *, duration=DURATION, inventory=None, initial_frequency_hz=None):
+def run_scenario(scenario, *, duration=DURATION, inventory=None, initial_frequency_hz=None, t_trip=None):
     sim = SimulationController(scenario, inventory)
     if initial_frequency_hz is not None:
         sim.grid.reset(
             loss=scenario.generation_loss, t_rec=scenario.t_recover,
             disturbance=scenario.disturbance, initial_frequency_hz=initial_frequency_hz,
         )
+    if t_trip is not None:
+        sim.grid.t_trip = t_trip
     traces = {"time": [0.0], "frequency": [sim.grid.f], "load": [1.0]}
     horizon = min(duration, DURATION)
     while sim.grid.t < horizon:

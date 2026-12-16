@@ -36,7 +36,7 @@ Corresponding author: gowthamprasadme@rvce.edu.in}}
 \maketitle
 
 \begin{abstract}
-Under-frequency load shedding in India still opens whole distribution feeders. When a large generator trips, everyone on an affected feeder loses supply, clinics and drinking-water pumps included. A pause of a few minutes in air conditioners, water heaters and electric-vehicle chargers could supply much of the same relief, provided the amount is right and it arrives within seconds. We propose nadir-predictive minimum-relief dispatch (NP-MRD). It estimates the power deficit from the swing equation, projects frequency with a system frequency response model that keeps the governor dead band and reserve limits, and searches for the smallest relief that keeps the predicted minimum above the first AUFLS stage. Consenting appliances are then chosen by a covering knapsack that disturbs the fewest customers. Since central commands can be late, a hybrid arms nested appliance sets in advance, and each appliance trips on its own measured rate of change of frequency (RoCoF). The governor gain is calibrated on two Indian events. In \RunsMain{} paired simulations of a 500-building neighbourhood, NP-MRD interrupted \CustNpmrd{} customers per event on average, compared with \CustAufls{} under AUFLS alone and \CustHeur{} under a threshold heuristic, and no AUFLS stage operated. On the IEEE 39-bus system the central loop reacted late and took too much relief; the hybrid kept all \NetHyTrajRuns{} events above 49.4~Hz without over-frequency.
+Under-frequency load shedding (AUFLS) in India still opens whole distribution feeders, cutting supply to everyone on them. Pausing air conditioners, water heaters and electric-vehicle chargers for a few minutes could supply the same relief, if the amount is right and it arrives within seconds. We propose nadir-predictive minimum-relief dispatch (NP-MRD). It estimates the power deficit from the swing equation, projects frequency with a system frequency response model that keeps the governor dead band and reserve limits, and searches for the smallest relief that keeps the predicted minimum above the first AUFLS stage. A covering knapsack then picks consenting appliances from the fewest customers. Since central commands can be late, a hybrid arms nested appliance sets in advance, and each trips on its own measured rate of change of frequency (RoCoF). The governor gain is calibrated on two Indian events. In \RunsMain{} paired simulations of a 500-building neighbourhood, NP-MRD interrupted \CustNpmrd{} customers per event on average, compared with \CustAufls{} under AUFLS alone, \CustAdaptive{} under adaptive AUFLS and \CustHeur{} under a threshold heuristic, and no AUFLS stage operated. On the IEEE 39-bus system both controllers kept all \NetHyTrajRuns{} loss events above 49.4~Hz without over-frequency, and the hybrid ignored faults, line trips and measurement noise. With the 18~s command delays measured on a hardware testbed, the hybrid still prevented AUFLS in every run.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -45,23 +45,23 @@ Load shedding, demand-side frequency response, frequency nadir, special protecti
 
 % =====================================================================
 \section{Introduction}
-India's regional grids rely on four stages of AUFLS relays as a safety net against large generation losses. Their settings, unchanged since 2018, are 49.4, 49.2, 49.0 and 48.8~Hz~\cite{npc2018}, and the 2026--27 plan assigns them 5, 6, 7 and 7\% of demand~\cite{nerpc2026}. Stage~1 is now reached in real events. About 7{,}120~MW of renewable generation tripped in Rajasthan on 15 May 2023~\cite{gridindia_frc,nerpc2023}, and 8{,}963~MW was lost near Khavda on 13 May 2026~\cite{khavda2026}; both times frequency fell to roughly 49.4~Hz and stage~1 operated. The Khavda enquiry found that stage~1 in the Western Region shed only about 1{,}476~MW of a planned 3{,}640~MW~\cite{khavda2026}. What a feeder block sheds depends on whatever load it happens to carry.
+India's regional grids rely on four stages of AUFLS relays as a safety net against large generation losses. Their settings, unchanged since 2018, are 49.4, 49.2, 49.0 and 48.8~Hz~\cite{npc2018}, and the 2026--27 plan assigns them 5, 6, 7 and 7\% of demand~\cite{nerpc2026}. Stage~1 is now reached in real events. About 7{,}120~MW of renewable generation tripped in Rajasthan on 15 May 2023~\cite{gridindia_frc,nerpc2023}, and 8{,}963~MW was lost near Khavda on 13 May 2026~\cite{khavda2026}; both times frequency fell to roughly 49.4~Hz and stage~1 operated. According to a summary~\cite{khavda2026} of the enquiry report~\cite{wrpc2026}, stage~1 in the Western Region shed only about 1{,}476~MW of a planned 3{,}640~MW. What a feeder block sheds depends on whatever load it happens to carry.
 
-Everyone on an opened feeder loses supply. Great Britain's demand disconnection of 9 August 2019 affected about 1.1~million customers~\cite{eso2019}, and with less synchronous inertia on the system, frequency drops more quickly and is more likely to reach the relay settings~\cite{milano2018}. Yet much of India's fastest-growing demand could wait a few minutes. The India Cooling Action Plan expects cooling demand to grow about eightfold from 2017--18 to 2037--38, with room air conditioners already its largest part~\cite{icap2019}. Thermostatic loads tolerate short pauses~\cite{callaway2009,lu2012}, appliances can respond to frequency~\cite{short2007,molina2011,zhao2014}, and in a field trial owners barely noticed frequency-responsive water heaters and dryers~\cite{pnnl2014}.
+Great Britain's demand disconnection of 9 August 2019 affected about 1.1~million customers~\cite{eso2019}, and with less synchronous inertia, frequency falls faster and reaches the relay settings more often~\cite{milano2018}. Yet much of India's fastest-growing demand could wait a few minutes. The India Cooling Action Plan expects cooling demand to grow about eightfold from 2017--18 to 2037--38, with room air conditioners already its largest part~\cite{icap2019}. Thermostatic loads tolerate short pauses~\cite{callaway2009,lu2012}, appliances can respond to frequency~\cite{short2007,molina2011,zhao2014}, and in a field trial owners barely noticed frequency-responsive water heaters and dryers~\cite{pnnl2014}.
 
-Two practical problems remain. The first is how much relief to take: with too little, the relays trip anyway, and with too much, frequency overshoots and more homes are disturbed than necessary. The second is communication. Smart-meter delays are too long for primary response~\cite{samarakoon2012}, and on a hardware-in-the-loop (HIL) testbed with 20 physical and 523 simulated air conditioners, Oyefeso et al. found command delay and packet loss to be the most damaging of the factors they varied~\cite{oyefeso2024}.
+Two problems remain. The first is how much relief to take: too little and the relays trip anyway; too much and frequency overshoots and more homes are disturbed. The second is communication. Smart-meter delays are too long for primary response~\cite{samarakoon2012}, and on a hardware-in-the-loop (HIL) testbed with 20 physical and 523 simulated air conditioners, Oyefeso et al. found command delay and packet loss to be the most damaging of the factors they varied~\cite{oyefeso2024}.
 
 Our contributions are the following.
 \begin{enumerate}
 \item NP-MRD, which computes online the smallest appliance relief that keeps the nadir predicted by a governor-limited model above the first AUFLS stage, and allocates it customer-first with a lexicographic covering knapsack that respects compressor lockout and consent.
-\item A pre-armed hybrid in the manner of a special protection scheme~\cite{anderson1996}. Nested appliance sets are armed for a ladder of contingency sizes, each with a model-derived RoCoF trigger, so relief starts locally within 0.25~s.
-\item A leave-one-event-out calibration of the governor gain on the two Indian events, which shows that textbook parameters overstate the primary response actually available.
-\item Three tests of both controllers: paired-seed simulations of a 500-building neighbourhood, the IEEE 39-bus network in ANDES~\cite{cui2021} with detailed machine models, and the slow channel measured on the HIL testbed~\cite{oyefeso2024}. Central dispatch fails in the network study, which motivates pre-arming. A digital twin of the RVCE campus displays each decision.
+\item A pre-armed hybrid in the manner of a special protection scheme~\cite{anderson1996}. Nested appliance sets are armed for a ladder of contingency sizes, each with a model-derived RoCoF trigger, so relief starts locally within a few tenths of a second.
+\item A leave-one-event-out calibration of the governor gain on the two Indian events, showing that textbook parameters overstate the available primary response.
+\item Tests of both controllers against conventional and adaptive AUFLS: paired-seed simulations of a 500-building neighbourhood across governor strengths; the IEEE 39-bus network in ANDES~\cite{cui2021} with detailed machine models, faults and restoration; and the slow channel measured on the HIL testbed~\cite{oyefeso2024}. A digital twin of the RVCE campus displays each decision.
 \end{enumerate}
 
 % =====================================================================
 \section{Related Work}
-Adaptive UFLS estimates the disturbance size from the initial RoCoF~\cite{terzija2006} or uses the frequency gradient to set the amount shed~\cite{rudez2011}, and Elsaadany et al.~\cite{elsaadany2025} optimise relay settings on a 1{,}648-bus system with an AC-aware reduced model. All of these still remove feeders. Demand-side schemes emulate droop instead, through frequency-sensitive refrigerator thermostats~\cite{short2007} or staggered appliance trip thresholds~\cite{molina2011}, and load-side primary control has been proven stable~\cite{zhao2014}. Their settings are fixed in advance, though, so the relief is not matched to the event. A cyber-physical scheme by Wang et al.~\cite{wang2016} pairs smart appliances with conventional UFLS. Three modelling details are taken from the testbed of Oyefeso et al.~\cite{oyefeso2024}: the three-minute compressor restart lockout, the start-up surge, and their ``extreme'' channel, with delays of $\mathcal{N}(18~\text{s},3~\text{s})$ and 5--10\% loss. To our knowledge, no earlier method combines online sizing of appliance relief from a predicted nadir, an allocation that interrupts the fewest customers, and advance arming as a defence against delay.
+Adaptive UFLS estimates the disturbance size from the initial RoCoF~\cite{terzija2006} or uses the frequency gradient to set the amount shed~\cite{rudez2011}, and~\cite{elsaadany2025} optimises relay settings on a 1{,}648-bus system. All of these still remove feeders. Demand-side schemes emulate droop instead, through frequency-sensitive refrigerator thermostats~\cite{short2007} or staggered appliance trip thresholds~\cite{molina2011}, and load-side primary control has been proven stable~\cite{zhao2014}. Their settings are fixed, so relief is not matched to the event. A cyber-physical scheme by Wang et al.~\cite{wang2016} pairs smart appliances with conventional UFLS. To our knowledge, no earlier method combines online sizing of appliance relief from a predicted nadir, an allocation that interrupts the fewest customers, and advance arming as a defence against delay.
 
 % =====================================================================
 \section{System Model}\label{sec:model}
@@ -95,7 +95,7 @@ Adaptive UFLS estimates the disturbance size from the initial RoCoF~\cite{terzij
 \draw[->] (model) -- (ladder); \draw[->] (ladder) -- (sets); \draw[->] (sets) -- (arm); \draw[->] (arm) -- (dev);
 \draw[->] (meas) -- (obs); \draw[->] (obs) -- (pred); \draw[->] (pred) -- (ks); \draw[->] (ks) -- (ch);
 \draw[->] (ch.north) -- node[lab, right, align=left]{pause /\\restore} (dev.south);
-\draw[->] (dev.east) -- ++(0.45,0) |- node[lab, pos=0.25, right, align=left]{local trip\\within\\0.25~s} (grid.east);
+\draw[->] (dev.east) -- ++(0.45,0) |- node[lab, pos=0.25, right, align=left]{local trip,\\no command\\needed} (grid.east);
 \draw[->] (grid.north -| meas.south) -- node[lab, right]{measured frequency} (meas.south);
 \draw[<->] (aufls.north) -- node[lab, left, align=right]{opens whole feeders only if relief falls short} (aufls.north |- grid.south);
 \end{tikzpicture}
@@ -115,9 +115,9 @@ The dead band $\delta_b$ is 30~mHz and the reserve limits are $r^+=0.15$ and $r^
 The AUFLS model uses the Indian settings $f_1,\dots,f_4$~\cite{npc2018} and quanta~\cite{nerpc2026}. A stage opens whole feeder blocks after a 100~ms relay delay, sparing feeders that serve clinics, the cold-chain store and the pumping station. Once secondary control has replaced the lost generation and frequency is back above 49.90~Hz, the lower edge of the grid code's normal band~\cite{iegc}, the opened feeders are reclosed in steps.
 
 \subsection{Customers, appliances and the channel}
-The neighbourhood has 500 buildings: 466 houses, 25 apartment blocks, six clinics, a shop, a vaccine cold store and a drinking-water pumping station. Air conditioners (2~kW) are owned by 55\% of homes, storage water heaters (2~kW) by 50\% and electric-vehicle chargers (3.3~kW) by 8\%, with only part of each group running. Only these appliances, and only in consenting buildings, may be paused, for at most 240, 300 and 600~s respectively; medical equipment, vaccine refrigerators and lighting never are. Running flexible load is \FlexShareQuarter, \FlexShareHalf{} and \FlexShareFull\% of demand at 25, 50 and 100\% enrollment. Following~\cite{oyefeso2024}, a paused air conditioner cannot restart for 180~s and then draws a surge of 1.5 times its rating that decays within 0.15~s. Room and tank temperatures follow first-order thermal models~\cite{mathieu2013}.
+The neighbourhood has 500 buildings: 466 houses, 25 apartment blocks, six clinics, a shop, a vaccine cold store and a drinking-water pumping station. Air conditioners (2~kW) are owned by 55\% of homes, storage water heaters (2~kW) by 50\% and electric-vehicle chargers (3.3~kW) by 8\%, with only part of each group running. These shares describe an upper-income urban area, not India as a whole: a 2024 survey found air conditioners in 53\% of upper-class homes but 17\% of urban homes, and water heaters in 7\%~\cite{clasp2026}. Only these appliances, and only in consenting buildings, may be paused, for at most 240, 300 and 600~s respectively (our assumed consent terms); medical equipment, vaccine refrigerators and lighting never are. Running flexible load is \FlexShareQuarter, \FlexShareHalf{} and \FlexShareFull\% of demand at 25, 50 and 100\% enrollment. Following~\cite{oyefeso2024}, a paused air conditioner cannot restart for 180~s and then draws a surge of 1.5 times its rating that decays within 0.15~s. Room and tank temperatures follow first-order thermal models~\cite{mathieu2013}.
 
-Central commands travel over an unacknowledged channel with delay $L+U(0,J)$ and loss probability $p$. Each pause command is time-stamped and ignored once older than 5~s, by which time the dip it targeted has passed. Restore and arming messages carry no expiry. Each appliance senses frequency on its own, with up to $\pm15$~mHz error.
+Central commands travel over an unacknowledged channel with delay $L+U(0,J)$ and loss probability $p$, so pauses are re-sent each cycle until their relief should be visible; a paused appliance ignores repeats. Commands are time-stamped. A pause older than 5~s is ignored, since the dip it targeted has passed. A restore older than 5~s is obeyed only while the appliance itself measures at least 49.90~Hz, so a late restore cannot cause a second dip. Arming messages carry no expiry. Each appliance senses frequency on its own, with up to $\pm15$~mHz error.
 
 % =====================================================================
 \section{Controllers}\label{sec:ctrl}
@@ -145,18 +145,18 @@ in which $\tilde{e}_i$, the normalised product of power and minimum off time, is
 \emph{Restoration.} Release follows comfort urgency and waits until the predicted minimum, including the restart surge, holds 0.05~Hz clear of the target.
 
 \subsection{Pre-armed hybrid}
-Central dispatch must wait for its next 0.5~s cycle and then for the command delay. Like a special protection scheme~\cite{anderson1996}, the hybrid avoids this by fixing its actions beforehand and firing them on local signals. Every 60~s it builds a ladder of contingencies $P_k=0.01k$~pu, $k=1,\dots,30$. For rung $k$ it finds the minimum relief $R_k$ of~\eqref{eq:minrelief}, assuming relief begins 0.25~s after the event, and covers the increment $R_k-R_{k-1}$ by solving~\eqref{eq:knap} over appliances not yet armed, which makes the sets nested. Appliances added at rung $k$ receive as their trigger the RoCoF that the model predicts over the first 0.2~s of contingency $P_{k-1}$,
+Central dispatch must wait for its next 0.5~s cycle and then for the command delay. Like a special protection scheme~\cite{anderson1996}, the hybrid avoids this by fixing its actions beforehand and firing them on local signals. Every 60~s it builds a ladder of contingencies $P_k=0.01k$~pu, $k=1,\dots,30$. For rung $k$ it finds the minimum relief $R_k$ of~\eqref{eq:minrelief}, assuming relief begins once frequency has fallen 50~mHz, when the supervised triggers described below can first act, and never before 0.25~s; it covers the increment $R_k-R_{k-1}$ by solving~\eqref{eq:knap} over appliances not yet armed, which makes the sets nested. Appliances added at rung $k$ receive as their trigger the RoCoF that the model predicts over the first 0.2~s of contingency $P_{k-1}$,
 \begin{equation}
 \theta_k = \big(\hat{f}(0.2~\text{s}; P_{k-1}) - f_0\big)/0.2~\text{s}, \label{eq:trigger}
 \end{equation}
-so any larger loss trips them as well. Arming messages are resent every second. Each appliance computes its own RoCoF over 0.2~s and trips if this falls below $\theta_k$ within 3~s of detecting an event; NP-MRD then adds or restores relief as needed.
+so any larger loss trips them as well. Arming messages are resent every second. Each appliance computes its own RoCoF over 0.2~s and trips when, on two successive samples, this is below $\theta_k$ and its own frequency is at or below 49.95~Hz. As in RoCoF relays, trips are blocked for 5~s after the appliance sees frequency above 50.05~Hz or, where measured, voltage below 0.8~pu, which mark a fault rather than a lost generator. NP-MRD then adds or restores relief as needed.
 
 \subsection{Baselines}
-All three baselines keep AUFLS underneath. Besides \emph{AUFLS only}, we use a \emph{threshold heuristic}, our project's first controller, which sizes relief from the frequency error and begins pausing at 49.6~Hz, and \emph{edge relays}~\cite{molina2011,short2007}, where each enrolled appliance trips at its own random setting between 49.45 and 49.80~Hz and returns after a random hold.
+\emph{AUFLS only} is current practice. \emph{Adaptive AUFLS} keeps the relay settings but sizes the stages online, splitting the disturbance $2H|\dot{f}|/f_0$ estimated from the initial RoCoF equally among them~\cite{terzija2006}. The remaining baselines keep conventional AUFLS underneath: a \emph{threshold heuristic}, our project's first controller, which sizes relief from the frequency error and begins pausing at 49.6~Hz, and \emph{edge relays}~\cite{molina2011,short2007}, where each enrolled appliance trips at its own random setting between 49.45 and 49.80~Hz and returns after a random hold.
 
 % =====================================================================
 \section{Calibration to Indian Events}\label{sec:cal}
-The event reports give the loss, starting frequency and nadir for 2023 and 2026, but not the system base or inertia at the time. We therefore sweep the base (200 or 250~GW) and $H$ (4 or 5~s), fit $K_m$ on one event so that the simulated nadir (with AUFLS active) matches, and check it on the other. Test errors are at most \CalTestErrMax~Hz. With the textbook gain of 0.95, frequency is arrested near 49.7--49.8~Hz and both nadirs are missed by \CalDefaultErrMin--\CalDefaultErrMax~Hz. One caveat: AUFLS stopped both events near 49.4~Hz, so the data bound the gain from above instead of identifying it. We use $K_m=\CalibratedGain$, with 0.95 kept as a sensitivity case (E5). Much less governor response arrives in the first seconds than nominal droop implies.
+The event reports give the loss, starting frequency and nadir for 2023 and 2026, but not the system base or inertia at the time. We therefore sweep the base (200 or 250~GW) and $H$ (4 or 5~s), fit $K_m$ on one event so that the simulated nadir (with AUFLS active) matches, and check it on the other. Test errors are at most \CalTestErrMax~Hz. With the textbook gain of 0.95, frequency is arrested near 49.7--49.8~Hz and both nadirs are missed by \CalDefaultErrMin--\CalDefaultErrMax~Hz. One caveat: AUFLS stopped both events near 49.4~Hz, so the data bound the gain from above instead of identifying it. We use $K_m=\CalibratedGain$ and keep 0.95 as a sensitivity case (E5).
 
 % =====================================================================
 \section{Experiments}\label{sec:exp}
@@ -172,12 +172,14 @@ Table~\ref{tab:experiments} lists the experiments. Runs last 270~s with the loss
 \toprule
 & Factors & Runs\\
 \midrule
-E1 & 5 policies $\times$ $H\in\{5,3,2\}$~s $\times$ loss $\{2,3.5,5\}$\% $\times$ enrollment $\{25,50,100\}$\% $\times$ 10 seeds & 1350\\
+E1 & 6 policies $\times$ $H\in\{5,3,2\}$~s $\times$ loss $\{2,3.5,5\}$\% $\times$ enrollment $\{25,50,100\}$\% $\times$ 10 seeds & \RunsMain\\
 E2 & NP-MRD, hybrid; latency 0--2~s, packet loss 0--40\% & 300\\
 E3--E4 & protection margin 0--0.3~Hz; inertia error $\pm$30\% & 120\\
-E5 & textbook $K_m=0.95$, losses 10 and 18\% & 100\\
-E6 & IEEE 39-bus in ANDES, 18 events, 6 policy variants & \NetRuns\\
+E5 & textbook $K_m=0.95$, losses 10 and 18\% & 120\\
+E6 & IEEE 39-bus in ANDES: 18 losses, 24 non-loss disturbances, 12 restorations & \NetAllRuns\\
 E7 & channels of the HIL testbed~\cite{oyefeso2024}, 5 policies & 140\\
+E8 & plant gain $K_m$ \GainMin--\GainMax, losses 5 and 10\%, 6 seeds & \GainRuns\\
+E9 & selection and arming time, \ScalSmallN--\ScalMaxN{} appliances & 6\\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -185,9 +187,9 @@ E7 & channels of the HIL testbed~\cite{oyefeso2024}, 5 policies & 140\\
 \section{Results}\label{sec:results}
 
 \subsection{Main comparison (E1)}
-Table~\ref{tab:main} reports means over the \CasesMain{} cases of E1. NP-MRD interrupted \RatioAuflsNp{} times fewer customers than AUFLS alone and \RatioHeurNp{} times fewer than the heuristic. With seeds paired, the per-event change against AUFLS was $\CustNpVsAufls$ customers (95\% interval $\CustNpVsAuflsLo$ to $\CustNpVsAuflsHi$; Wilcoxon $p=\CustNpVsAuflsP$). AUFLS operated in \StageCasesAufls{} of \CasesMainRuns{} runs when left alone and in no NP-MRD or hybrid run. The heuristic and edge relays avoided it too, but paused appliances in many more homes.
+Table~\ref{tab:main} reports means over the \CasesMain{} cases of E1. NP-MRD interrupted \RatioAuflsNp{} times fewer customers than AUFLS alone and \RatioHeurNp{} times fewer than the heuristic. With seeds paired, the per-event change against AUFLS was $\CustNpVsAufls$ customers (95\% interval $\CustNpVsAuflsLo$ to $\CustNpVsAuflsHi$; Wilcoxon $p=\CustNpVsAuflsP$). AUFLS operated in \StageCasesAufls{} of \CasesMainRuns{} runs when left alone and in no NP-MRD or hybrid run. Adaptive AUFLS operated in the same runs but shed less, interrupting \CustAdaptive{} customers; NP-MRD still interrupted \RatioAdaptiveNp{} times fewer ($p=\CustNpVsAdaptiveP$). The heuristic and edge relays avoided it too, but paused appliances in many more homes.
 
-Fig.~\ref{fig:traj} shows where the difference comes from. One AUFLS stage removes far more load than a 5\% loss needs, and frequency overshoots the normal band. The heuristic, which acts as early as 49.6~Hz, also takes too much. NP-MRD and the hybrid take only what the prediction asks for and keep frequency just above the target until reserves arrive.
+In Fig.~\ref{fig:traj}, one AUFLS stage removes far more load than a 5\% loss needs and frequency overshoots the normal band; the heuristic, acting from 49.6~Hz, also takes too much. NP-MRD and the hybrid take only what the prediction asks for.
 
 \begin{table}[t]
 \centering
@@ -200,6 +202,7 @@ Fig.~\ref{fig:traj} shows where the difference comes from. One AUFLS stage remov
 Policy & Cust. & Stages & Disc. & Nadir (Hz)\\
 \midrule
 AUFLS only & \CustAufls & \StagesAufls & \DiscAufls & \NadirAufls\\
+Adaptive AUFLS & \CustAdaptive & \StagesAdaptive & \DiscAdaptive & \NadirAdaptive\\
 Threshold heuristic & \CustHeur & \StagesHeur & \DiscHeur & \NadirHeur\\
 Edge relays & \CustEdge & \StagesEdge & \DiscEdge & \NadirEdge\\
 NP-MRD & \textbf{\CustNpmrd} & \StagesNpmrd & \DiscNpmrd & \NadirNpmrd\\
@@ -216,7 +219,7 @@ Hybrid & \CustHybrid & \StagesHybrid & \DiscHybrid & \NadirHybrid\\
 \end{figure}
 
 \subsection{Command delay and loss (E2)}
-E2 (Fig.~\ref{fig:comm}) sweeps one-way latency and packet loss for a 5\% loss at $H=3$~s, with jitter set to half the latency. Central NP-MRD copes while the delay is short relative to the few seconds before the nadir. Up to \NpBelowMaxLatency~s latency, frequency stayed above 49.4~Hz in every run except those pairing \NpBelowLatency~s latency with \NpBelowLoss\% loss (\NpBelowStages{} stages on average). At \WorstLatency~s, relief arrived after frequency had crossed 49.4~Hz in every seed, and at \WorstLoss\% loss it averaged \WorstStagesNp{} AUFLS stage and \WorstCustNp{} interrupted customers per run. The hybrid needs no channel at the moment of the event because its appliances are already armed: AUFLS never operated under it, and its average stayed at or below \HyMaxCustComm{} customers.
+E2 (Fig.~\ref{fig:comm}) sweeps one-way latency and packet loss for a 5\% loss at $H=3$~s, with jitter set to half the latency. As in E7, the loss occurs at 40~s, once arming has settled; in a first run with the loss at 5~s, 3 of 150 hybrid runs at 2~s latency let AUFLS operate, by 2--4~mHz. Up to \NpSafeLatency~s latency, NP-MRD kept AUFLS from operating at every loss rate. At \NpNextLatency~s, lost commands let it operate in some runs (at most \NpNextStagesMax{} stages on average), and at \WorstLatency~s relief always came too late (\WorstCustNp{} customers at \WorstLoss\% loss). AUFLS never operated under the hybrid, which averaged at most \HyMaxCustComm{} customers.
 
 \begin{figure*}[t]
 \centering
@@ -226,64 +229,73 @@ E2 (Fig.~\ref{fig:comm}) sweeps one-way latency and packet loss for a 5\% loss a
 \end{figure*}
 
 \subsection{IEEE 39-bus system (E6)}
-In E1--E5 the controller shares the plant's SFR structure and all customers see one frequency. E6 drops both assumptions by switching the plant to the IEEE 39-bus system~\cite{athay1979} in ANDES~\cite{cui2021}: ten GENROU machines with TGOV1N governors, IEEEX1 exciters and IEEEST stabilisers, and voltage-dependent loads. We scale inertia to $H\in\{3,5\}$~s and apply, at bus 3, 16 or 23, a step load increase equivalent to losing 3.5, 5 or 6.5\% of generation. Each load bus measures its own frequency and carries its own four-stage relays and 10\% flexible load; central commands take 0.5~s. The predictor is fitted to the uncontrolled responses at the other two locations, matching either the nadir or the whole trajectory, and its nadir error at held-out locations never exceeded \NetCalErrNadirMax~Hz. An oracle bisects for the least uniform relief at 0.25~s that avoids AUFLS.
+E6 drops two simplifications of E1--E5, a plant with the predictor's structure and a single frequency, by using the IEEE 39-bus system~\cite{athay1979} in ANDES~\cite{cui2021}: ten GENROU machines with TGOV1N governors, IEEEX1 exciters and IEEEST stabilisers, and voltage-dependent loads. We scale inertia to $H\in\{3,5\}$~s and apply, at bus 3, 16 or 23, a step load increase equivalent to losing 3.5, 5 or 6.5\% of generation. Each load bus carries its own four-stage relays and 10\% flexible load, whose appliances measure the bus frequency. The central loop takes the inertia-weighted mean of PMUs at the ten generator buses, and its commands take 0.5~s. The predictor is fitted to the uncontrolled responses at the other two locations, matching either the nadir or the whole trajectory; its held-out nadir error never exceeded \NetCalErrNadirMax~Hz. An oracle bisects for the least uniform relief at 0.25~s that avoids AUFLS.
 
 \begin{table}[t]
 \centering
-\caption{E6 on the IEEE 39-bus system, 18 events per policy (predictor fitted on the trajectory)}
+\caption{E6 on the IEEE 39-bus system: 18 loss events per policy (predictor fitted on the trajectory) and \FtActRuns{} non-loss disturbances}
 \label{tab:network}
 \footnotesize
-\setlength{\tabcolsep}{3.2pt}
-\begin{tabular}{@{}lrrrr@{}}
+\setlength{\tabcolsep}{2.6pt}
+\begin{tabular}{@{}lrrrrr@{}}
 \toprule
-Policy & AUFLS & Lowest bus & Runs above & Relief /\\
- & events & nadir (Hz) & 50.05 Hz & oracle\\
+Policy & AUFLS & Lowest bus & Above & Relief / & Acted on\\
+ & events & nadir (Hz) & 50.05 Hz & oracle & non-loss\\
 \midrule
-AUFLS only & \NetAuflsAufls & \NetAuflsMinNadir & \NetAuflsOver & --\\
-NP-MRD & \NetNpTrajAufls & \NetNpTrajMinNadir & \NetNpTrajOver & \NetNpTrajOracle\\
-Hybrid & \NetHyTrajAufls & \NetHyTrajMinNadir & \NetHyTrajOver & \NetHyTrajOracle\\
+AUFLS only & \NetAuflsAufls & \NetAuflsMinNadir & \NetAuflsOver & -- & \FtActAufls\\
+Adaptive AUFLS & \NetAdaptiveAufls & \NetAdaptiveMinNadir & \NetAdaptiveOver & -- & \FtActAdaptive\\
+NP-MRD, first design & \NetNpFirstAufls & \NetNpFirstMinNadir & \NetNpFirstOver & \NetNpFirstOracle & --\\
+NP-MRD & \NetNpTrajAufls & \NetNpTrajMinNadir & \NetNpTrajOver & \NetNpTrajOracle & \FtActNp\\
+Hybrid, unsupervised & \NetHyUnsupAufls & \NetHyUnsupMinNadir & \NetHyUnsupOver & \NetHyUnsupOracle & \FtActHyUnsup\\
+Hybrid & \NetHyTrajAufls & \NetHyTrajMinNadir & \NetHyTrajOver & \NetHyTrajOracle & \FtActHy\\
 \bottomrule
 \end{tabular}
 \end{table}
 
-Table~\ref{tab:network} and Fig.~\ref{fig:network} show the outcome. AUFLS acted in \NetAuflsAufls{} of the 18 events when appliances gave no relief. The hybrid prevented it in all of them with either predictor fit, never exceeded 50.05~Hz, and used \NetHyTrajOracle{} times the oracle's relief, with first local trips \NetFirstTripMean~s after the event on average. Central NP-MRD fared worse: it avoided AUFLS in 16 of 18 events but over-relieved, above all at $H=3$~s, averaging \NetNpTrajOracle{} times the oracle's relief and exceeding 50.05~Hz in \NetNpTrajOver{} events. The cause lay in the deficit estimate, not the predictor fit. In the focus case the mean load-bus frequency at 0.5~s was still about 50~mHz behind the centre of inertia, so~\eqref{eq:deficit} underestimated the deficit and the first dispatch found no shortfall. Relief started only at 1.5~s, and the correction then requested all the flexible load available. RoCoF over the first 0.2~s also differed by a factor of up to \NetRocofRatioMax{} between buses in that event. Local triggers sidestep the central estimate; they only need enough buses to see a steep RoCoF.
+Table~\ref{tab:network} shows the outcome. Without appliance relief AUFLS acted in \NetAuflsAufls{} of the 18 events. NP-MRD and the hybrid prevented it in all of them with either predictor fit and never exceeded 50.05~Hz. NP-MRD used \NetNpTrajOracle{} times the oracle's relief. The hybrid tripped its first appliances \NetFirstTripMean~s after the event on average and used \NetHyTrajOracle{} times the oracle's relief, the price of planning for the delay that supervision adds. Adaptive AUFLS operated in the same events and shed about a third as much load as fixed AUFLS, but its smaller first steps let the lowest bus fall to \NetAdaptiveMinNadir~Hz.
 
-\begin{figure*}[t]
+Our first design of NP-MRD failed this test: it stopped counting relief in flight on delivery, before the 1~s average in~\eqref{eq:deficit} reflected it, and requested all flexible load when no amount met the target. The revised controller counts relief until the window has absorbed it and otherwise asks for the least relief that attains the best predicted minimum. With load-bus measurements AUFLS still acted in \NetNpLoadMeanAufls{} events, as their mean lagged the centre of inertia by about 50~mHz.
+
+\emph{Non-loss disturbances.} At each location and inertia we also applied a three-phase fault cleared after 0.1~s, a line trip, a 0.3~s load spike of 3\% and 10~mHz measurement noise. AUFLS, adaptive AUFLS and NP-MRD never acted. Without supervision the hybrid's appliances tripped on every fault, up to \FtFaultHyUnsupMaxTrip\% of load, after which frequency peaked at \FtFaultHyUnsupPeak~Hz. With supervision the only trips came under the spike, a real if brief deficit, and never exceeded \FtSpikeHyMaxTrip\% of load.
+
+\emph{Restoration.} Finally we added secondary control and staged reclosing for the 5 and 6.5\% losses at $H=3$~s: once frequency has held at or above 49.90~Hz for 3~s, opened feeders and then paused appliances return in steps of at most 1\% of load every 2~s, pausing below 49.85~Hz. No step tripped AUFLS again (\RecRetrips{} of \RecRuns{} runs) and frequency stayed above \RecMinHz~Hz. Integrated over time, AUFLS kept \RecAuflsFeederMin\%$\cdot$min of load disconnected on average, while NP-MRD and the hybrid paused \RecNpApplMin{} and \RecHyApplMin\%$\cdot$min of appliance load, with no customer losing supply.
+
+
+\begin{figure}[t]
 \centering
-\includegraphics[width=\textwidth]{figures/network.pdf}
-\caption{E6. (a) Centre-of-inertia frequency, 5\% loss at bus 16, $H=3$~s: NP-MRD (blue; both fits nearly coincide) acts late and over-relieves; the hybrid holds near 49.5~Hz. (b) Predicted vs.\ simulated nadir at held-out locations.}
-\label{fig:network}
-\end{figure*}
+\includegraphics[width=\columnwidth]{figures/twin.jpg}
+\caption{RVCE campus twin during the same 5\% loss. (a) AUFLS only: stage~1 trips the campus feeder and every building (red) falls back to UPS and generator circuits. (b) With NP-MRD the feeder stays in service; amber marks a building with a paused appliance, green normal supply. Map data \copyright{} Google, via Cesium ion.}
+\label{fig:twin}
+\end{figure}
 
 \subsection{The testbed's extreme channel (E7)}
-E7 uses the two channels measured in~\cite{oyefeso2024}. For the extreme one we use a uniform delay with the mean and spread of the reported $\mathcal{N}(18,3)$~s ($L=\HilLatency$~s, $J=\HilJitter$~s) and 5--10\% loss. On the nominal channel both controllers behave as in E1. On the extreme channel every central pause command arrives 13--23~s late and has expired, leaving NP-MRD no better than AUFLS alone, which operated in all \HilNPMRDExtremeLFiveRuns{} runs at each loss size. The hybrid, armed before the event, still trips locally. At a 3.5\% loss it avoided AUFLS in every run, interrupting \HilHybridExtremeLThreeCust{} customer on average. At 5\%, AUFLS still operated in \HilHybridExtremeLFiveAuflsRuns{} of \HilHybridExtremeLFiveRuns{} runs, with nadirs of \HilHybridExtremeLFiveTripNadirMin--\HilHybridExtremeLFiveTripNadirMax~Hz, just under the setting: the arming plan was 40~s old and some armed appliances had cycled off. A working channel would have let the central loop cover the gap within a second.
+E7 uses the two channels measured in~\cite{oyefeso2024}; the extreme one has a uniform delay matching the reported $\mathcal{N}(18,3)$~s ($L=\HilLatency$~s, $J=\HilJitter$~s) and 5--10\% loss. On the extreme channel every central pause command arrives 13--23~s late and has expired, leaving NP-MRD no better than AUFLS alone, which operated in all \HilNPMRDExtremeLFiveRuns{} runs at each loss size. The hybrid, armed before the event, avoided AUFLS in every run at both sizes, interrupting \HilHybridExtremeLThreeCust{} and \HilHybridExtremeLFiveCust{} customers on average, with nadirs no lower than \HilHybridExtremeLFiveNadirMin~Hz. Our first design failed in half of the 5\% runs, as restores sent during the event arrived 18~s later and caused a second dip; corrected accounting and the restore guard prevent this.
 
-\subsection{Margin, inertia error and textbook governor (E3--E5)}
+\subsection{Margin, inertia error and textbook gain (E3--E5)}
 With zero margin the nadir settled at \MarginZeroNadir~Hz, barely above the relay setting; a \MarginMax~Hz margin added headroom but interrupted more customers (\MarginCustHi{} rather than \MarginCustLo). Overestimating inertia by up to 30\% was harmless, whereas a 30\% underestimate made the controller under-predict the fall, and AUFLS operated in \InertiaMinusThirtySeedsAufls{} of 10 seeds; practical use therefore needs an inertia estimate~\cite{inoue1997}. With the textbook gain and 10 and 18\% losses (E5), both controllers still kept AUFLS from operating and interrupted several times fewer customers than the heuristic. At 18\% they deferred more energy, because the knapsack favours a few large appliances such as EV chargers.
+
+\subsection{Governor strength (E8) and computation (E9)}
+E8 keeps the predictor at $K_m=\CalibratedGain$ while the plant's gain ranges from \GainMin{} to \GainMax{} ($H=3$~s, 5 and 10\% losses). Neither controller let AUFLS operate at any gain. A stronger plant makes them over-act rather than fail: at 5\% loss and $K_m\ge0.35$, AUFLS alone was never reached, yet NP-MRD still paused appliances in one or two homes (\GainNPMRDMatchedCustMean{} rather than \GainNPMRDMisCustMean{} customers on average when told the plant's gain). At 10\% loss AUFLS alone interrupted 20 to \GainAUFLSCustMax{} customers and NP-MRD 4.7 to \GainNPMRDCustMax.
+
+In E9 the MILP solved within its 0.5~s limit up to \ScalExactLimit{} appliances, but at 10{,}000 it stopped with \ScalTenKMilpCust{} customers against a minimum of \ScalTenKExact. Larger fleets are therefore handled by sorting homes by flexible power, which finds the fewest customers exactly, and choosing appliances within them greedily: \ScalMaxN{} appliances took \ScalMaxSelect~s on one core. The arming plan, computed between events, took at most \ScalTwoKPlan~s.
 
 % =====================================================================
 \section{Campus Digital Twin}
-A browser-based twin of the RVCE campus in Bengaluru is driven by the same simulator (Fig.~\ref{fig:twin}). Each of its 67 buildings has an equipment inventory drawn from the institution's NAAC report, rated from datasheets and government programme specifications, and one usage factor (0.23) aligns the model with the April 2024 electricity bill. The campus is one 11~kV consumer on a stage-1 feeder. Replays of the two Indian events with the campus added match the recorded nadirs within 3~mHz. Under AUFLS alone the campus loses grid supply and only UPS- and generator-backed circuits stay on. With NP-MRD the feeder remains closed; a handful of buildings pause air conditioners and water heaters, and the health centre never loses supply. Every pause appears in the twin with its reason, so students, facility staff and the utility can audit the controller, in line with the SDG~11 goal of resilient city services~\cite{un2015}.
+A browser-based twin of the RVCE campus in Bengaluru is driven by the same simulator (Fig.~\ref{fig:twin}). Its 67 buildings carry equipment inventories from the institution's NAAC report, rated from datasheets, with one usage factor (0.23) fitted to the April 2024 bill. The campus is one 11~kV consumer on a stage-1 feeder. Replays of the two Indian events with the campus added match the recorded nadirs within 3~mHz. Fig.~\ref{fig:twin} compares AUFLS and NP-MRD for one event; the health centre never loses supply. Every pause is shown with its reason, so the controller can be audited, in line with SDG~11's goal of resilient city services~\cite{un2015}.
 
-\begin{figure*}[t]
-\centering
-\includegraphics[width=0.84\textwidth]{figures/twin.jpg}
-\caption{RVCE campus twin during the same 5\% loss. (a) AUFLS only: stage~1 trips the campus feeder and every building (red) falls back to UPS and generator circuits. (b) With NP-MRD the feeder stays in service; amber marks a building with a paused appliance, green normal supply. Map data \copyright{} Google, via Cesium ion.}
-\label{fig:twin}
-\end{figure*}
 
 % =====================================================================
 \section{Discussion and Limitations}
-The hybrid asks little of an appliance: frequency sensing good enough for a 0.2~s RoCoF, a switch, and storage for one trigger value. The first two are already present in smart plugs and inverter air conditioners. With AUFLS still in place, an appliance-layer failure leaves protection no worse than today.
+The hybrid needs only RoCoF sensing, a switch and one stored trigger, and with AUFLS kept, an appliance-layer failure leaves protection no worse than today.
 
-The study has limits. Our area model is a single node, and the network model omits distribution feeders. Only two events, both arrested by AUFLS, inform the calibration, which therefore bounds the gain without identifying it. On the network model the central predictor becomes fragile at low inertia, a weakness we have not yet fixed. Because arming plans are refreshed just once a minute, the hybrid lost ground at the larger loss on the slowest channel. Appliance behaviour, consent and comfort are modelled; no field trial has been run.
+The area model is a single node and the network model omits distribution feeders. Two events, both arrested by AUFLS, bound the calibrated gain without identifying it; E8 tests a wider range. The central loop needs generator-bus PMUs, supervision makes the hybrid trip later and take more relief, and a brief load spike can still trip a few appliances. Appliance behaviour, consent and comfort are modelled, not measured in the field.
 
 % =====================================================================
 \section{Conclusion}
-In the main comparison, sizing appliance relief from a predicted nadir and drawing it from as few customers as possible avoided feeder shedding in every run, with about a tenth as many customers interrupted as under AUFLS. Run centrally, the idea failed on a network whose dynamics the predictor did not share and under testbed-scale command delays. Arming appliances in advance, with local RoCoF triggers, resolved the network case and most of the delay case. Next, we plan to refresh the arming more often and to run a field trial with a small physical fleet linked to the campus twin.
+Sizing appliance relief from a predicted nadir and drawing it from the fewest customers avoided feeder shedding in every E1 run, interrupting about a tenth as many customers as AUFLS. On a 39-bus network whose dynamics the predictor does not share, both the revised central loop and the hybrid prevented AUFLS without over-frequency. Arming appliances in advance, with supervised local RoCoF triggers, also kept the scheme safe under faults, noise and testbed-scale command delays. A field trial with a small physical fleet is next.
 
 \section*{Acknowledgment}
-This work was supported by R V College of Engineering, Bengaluru, under its Experiential Learning programme. The simulator, experiment scripts and campus twin are open source.
+This work was supported by R V College of Engineering, Bengaluru, under its Experiential Learning programme.
 
 \bibliographystyle{IEEEtran}
 \bibliography{references}

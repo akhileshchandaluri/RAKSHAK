@@ -256,6 +256,7 @@ function responseHtml(r, b, n) {
   else if (!units.length) own = "It has no flexible appliances (ACs or geysers), so Rakshak has nothing to pause here.";
   else if (sc.mode === "none") own = `${nUnits}: no controller acts on them in this run.`;
   else if (sc.mode === "ufls") own = `${nUnits}: not controlled in this run; only the feeder relay acts.`;
+  else if (sc.mode === "adaptive_ufls") own = `${nUnits}: not controlled in this run; feeder relays act, each stage sized from the measured rate of fall.`;
   else if (sc.mode === "rakshak") own = `${nUnits}: candidates for the fixed rule, which acts when frequency falls to ${rules.rule_hz} Hz` +
     (rules.rule_rocof != null ? ` (or falls faster than ${Math.abs(rules.rule_rocof)} Hz/s below ${rules.reconnect_hz} Hz)` : "") +
     ` and pauses the measured shortfall plus a margin proportional to the frequency drop, geysers before ACs; paused units come back once frequency has held above ${rules.reconnect_hz} Hz, the compressor delay has passed and there is headroom for their restart.`;
@@ -622,7 +623,7 @@ async function route() {
   $("explainer").hidden = true;
   layoutOverlays();
   player.pause();
-  if (S.mode === "results") renderResults($("page-results"), S.summary, S.calibration);
+  if (S.mode === "results") renderResults($("page-results"), S.summary, S.calibration, S.network);
   if (S.mode === "methods") renderMethods($("page-methods"));
   if (!S.world) return;
   if (S.mode === "story") showScene(S.sceneIndex);
@@ -638,7 +639,7 @@ function applyTheme(mode) {
   try { localStorage.setItem("rakshak.theme", mode); } catch (_) { /* storage unavailable */ }
   $("theme").title = `Theme: ${mode}`;
   if (S.current.length) render(player.t, S.current);
-  if (S.mode === "results") renderResults($("page-results"), S.summary, S.calibration);
+  if (S.mode === "results") renderResults($("page-results"), S.summary, S.calibration, S.network);
 }
 $("theme").addEventListener("click", () => {
   let mode = "system";
@@ -699,8 +700,9 @@ async function initMapData() {
 // ---------------------------------------------------------------- boot
 async function boot() {
   renderMethods($("page-methods"));
-  [S.summary, S.calibration] = await Promise.all([
+  [S.summary, S.calibration, S.network] = await Promise.all([
     fetchJSON("/api/paper-results").catch(() => null), fetchJSON("/api/calibration").catch(() => []),
+    fetchJSON("/api/network-results").catch(() => null),
   ]);
   S.campus = await fetchJSON("/api/campus");
   S.world = new World($("world"), S.campus);

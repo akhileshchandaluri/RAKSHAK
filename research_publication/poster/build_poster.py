@@ -426,7 +426,7 @@ hyb = [
     (tops[3][0], tops[4][0] + tops[4][1] - tops[3][0],
      "Send each appliance its trip setting; re-sent every second"),
     (tops[5][0], tops[5][1],
-     "When frequency falls steeply, armed appliances switch off on their own within 0.25 s"),
+     "When frequency falls steeply, armed appliances switch off on their own within a fraction of a second"),
 ]
 hx_c = HX + HW / 2
 for i, (t, h, text) in enumerate(hyb):
@@ -443,7 +443,7 @@ arrow(hx_c, pt + ph / 2, MX + MW, pt + ph / 2, color=ORANGE)
 
 y = flow_end + 0.16
 textbox(LCX, y, CW, 0.32, [{"runs": [
-    R("Pause commands older than 5 s are ignored, so late commands can never do harm.",
+    R("Late pause commands are ignored and late restores wait for normal frequency, so delays cannot do harm.",
       size=13, italic=True, color=MUTED)], "align": PP_ALIGN.CENTER}], name="Command expiry note")
 LEFT_END = y + 0.32
 
@@ -456,7 +456,7 @@ tools = [
     ("Grid validation", "ANDES 2.0 simulator [8], IEEE 39-bus system"),
     ("Service and API", "FastAPI, Uvicorn, Pydantic"),
     ("Digital twin", "three.js r160, Google Photorealistic 3D Tiles via Cesium ion"),
-    ("Testing and figures", "pytest (47 tests), Playwright, Matplotlib, LaTeX"),
+    ("Testing and figures", "pytest (50 tests), Playwright, Matplotlib, LaTeX"),
 ]
 for label, what in tools:
     textbox(RCX, y, 2.35, 0.36, [{"runs": [R(label, size=15.5, bold=True, color=NAVY)]}])
@@ -485,9 +485,10 @@ textbox(RCX, y, half, 0.5, [{"runs": [R("Customers interrupted per event", size=
                                         color=MUTED)]}])
 TRAJ_H = half * 955 / 1276
 cd = CategoryChartData()
-cats = ["Edge relays", "Simple threshold rule", "AUFLS only", "Rakshak pre-armed", "Rakshak predictive"]
-vals = [float(num("CustEdge")), float(num("CustHeur")), float(num("CustAufls")), float(num("CustHybrid")),
-        float(num("CustNpmrd"))]
+cats = ["Edge relays", "Simple threshold rule", "AUFLS only", "Adaptive AUFLS", "Rakshak pre-armed",
+        "Rakshak predictive"]
+vals = [float(num("CustEdge")), float(num("CustHeur")), float(num("CustAufls")), float(num("CustAdaptive")),
+        float(num("CustHybrid")), float(num("CustNpmrd"))]
 cd.categories = cats
 cd.add_series("Customers interrupted", vals)
 gf = slide.shapes.add_chart(XL_CHART_TYPE.BAR_CLUSTERED, Inches(RCX), Inches(y + 0.55), Inches(half),
@@ -507,7 +508,7 @@ dl.number_format = "0.0"
 dl.number_format_is_linked = False
 dl.position = XL_LABEL_POSITION.OUTSIDE_END
 ser = plot.series[0]
-colors = ["A6A6A6", "A6A6A6", "7F7F7F", ORANGE, BLUE]
+colors = ["A6A6A6", "A6A6A6", "7F7F7F", "7F7F7F", ORANGE, BLUE]
 for i, c in enumerate(colors):
     pt = ser.points[i]
     pt.format.fill.solid()
@@ -543,11 +544,13 @@ y += hil.height / 914400 + 0.08
 
 disc = [
     [R("Taking only what is needed pays off. ", bold=True, color=NAVY),
-     R(f"Rakshak interrupted {num('RatioAuflsNp')} times fewer customers than AUFLS and "
-       f"{num('RatioHeurNp')} times fewer than a simple threshold rule, and no feeder was switched off.")],
+     R(f"Rakshak interrupted {num('RatioAuflsNp')} times fewer customers than AUFLS, "
+       f"{num('RatioAdaptiveNp')} times fewer than adaptive AUFLS and {num('RatioHeurNp')} times fewer than a "
+       f"simple threshold rule, and no feeder was switched off.")],
     [R("Preparing in advance is safer. ", bold=True, color=NAVY),
-     R(f"On a standard 39-bus grid the central controller acted late and took {num('NetNpTrajOracle')} times "
-       f"the ideal relief; the pre-armed mode took {num('NetHyTrajOracle')} times, with no feeder cut and no overshoot.")],
+     R(f"On a standard 39-bus grid both methods kept every event above 49.4 Hz with no overshoot, taking "
+       f"{num('NetNpTrajOracle')} and {num('NetHyTrajOracle')} times the ideal relief; the pre-armed mode ignored "
+       f"short circuits, line trips and noise.")],
     "E7_PLACEHOLDER",
 ]
 held5 = int(num("HilHybridExtremeLFiveRuns")) - int(num("HilHybridExtremeLFiveAuflsRuns"))
@@ -558,8 +561,7 @@ for d in disc:
     if d == "E7_PLACEHOLDER":
         d = [R("Slow networks need local action. ", bold=True, color=NAVY),
              R(f"With 13 to 23 s delays every central command expired. The pre-armed mode still kept the feeder "
-               f"on in all {num('HilHybridExtremeLThreeRuns')} runs at a 3.5% loss and in {held5} of "
-               f"{num('HilHybridExtremeLFiveRuns')} at 5%, where its 40 s old plan fell just short.")]
+               f"on in {held_all} of {runs_all} runs at 3.5% and 5% losses.")]
     paras.append({"runs": [(t, dict(o, size=15.5)) for t, o in d], "bullet": True, "space_after": 3})
 textbox(RCX, y, CW, 2.4, paras, name="Discussion")
 y += 2.52
@@ -567,10 +569,10 @@ y += 2.52
 bar(RCX, y, "Conclusions")
 y += BAR_H + 0.12
 textbox(RCX, y, CW, 1.5, [{"runs": [R(
-    "Predicting the coming dip lets Rakshak ask only for the relief it needs, taken from the fewest homes: "
-    "about one customer per event instead of eleven. Setting appliances in advance takes the network out of the "
-    f"first critical second: the pre-armed mode kept every 39-bus event, and {held_all} of {runs_all} slow-network "
-    "events, above 49.4 Hz. Central control alone needs a good inertia estimate and a fast network.", size=16)],
+    "Predicting the coming dip lets Rakshak ask only for the relief it needs, from the fewest homes: "
+    "about one customer per event instead of eleven. Arming appliances in advance takes the network out of the "
+    f"first critical second: every 39-bus event and {held_all} of {runs_all} slow-network events stayed above "
+    "49.4 Hz. Central control alone needs a good inertia estimate and a fast network.", size=16)],
     "line": 1.0, "space_after": 4},
     {"runs": [R("For SDG 11 ", size=16, bold=True, color=NAVY),
               R("this means fewer households, and no clinic or water pump, losing supply in a grid emergency "

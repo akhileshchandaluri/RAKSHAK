@@ -5,6 +5,7 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 
 export const KIND_LABEL = {
   shed: "Appliance relief", restore: "Reconnection", aufls: "AUFLS feeder trip", local_trip: "Pre-armed local trip",
+  adaptive_ufls: "Adaptive AUFLS sizing",
 };
 
 export function describeBuilding(replay, campus, index) {

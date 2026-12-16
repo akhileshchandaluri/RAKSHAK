@@ -30,7 +30,7 @@
 \draw[->] (model) -- (ladder); \draw[->] (ladder) -- (sets); \draw[->] (sets) -- (arm); \draw[->] (arm) -- (dev);
 \draw[->] (meas) -- (obs); \draw[->] (obs) -- (pred); \draw[->] (pred) -- (ks); \draw[->] (ks) -- (ch);
 \draw[->] (ch.north) -- node[lab, right, align=left]{pause /\\restore} (dev.south);
-\draw[->] (dev.east) -- ++(0.45,0) |- node[lab, pos=0.25, right, align=left]{local trip\\within\\0.25~s} (grid.east);
+\draw[->] (dev.east) -- ++(0.45,0) |- node[lab, pos=0.25, right, align=left]{local trip,\\no command\\needed} (grid.east);
 \draw[->] (grid.north -| meas.south) -- node[lab, right]{measured frequency} (meas.south);
 \draw[<->] (aufls.north) -- node[lab, left, align=right]{reads local frequency; opens whole feeders only if relief falls short} (aufls.north |- grid.south);
 \end{tikzpicture}

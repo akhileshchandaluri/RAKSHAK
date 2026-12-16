@@ -95,6 +95,42 @@ class SelectionTests(unittest.TestCase):
         self.assertEqual(len({b.idx for b, _ in chosen}), best)
 
 
+    def test_large_fleet_selection_matches_exact_customer_count(self):
+        class Device:
+            def __init__(self, w, lock):
+                self.base_w, self.thermal, self.lockout_duration = w, None, lock
+
+        class Building:
+            def __init__(self, idx):
+                self.idx = idx
+
+        rng = np.random.default_rng(7)
+        candidates = []
+        for b in range(1500):
+            for _ in range(int(rng.integers(1, 4))):
+                candidates.append((Building(b), Device(float(rng.choice([1000, 2000, 3300, 7400])),
+                                                       float(rng.choice([0, 180, 600])))))
+        self.assertGreater(len(candidates), NadirPredictivePolicy.EXACT_LIMIT)
+        for already in (set(), {0, 1, 2}):
+            policy = NadirPredictivePolicy()
+            policy.event_households = set(already)
+            target = 0.2 * sum(d.base_w for _, d in candidates)
+            chosen = policy._select(candidates, target, 0.0)
+            self.assertGreaterEqual(sum(d.base_w for _, d in chosen), target)
+            power = {}
+            for b, d in candidates:
+                power[b.idx] = power.get(b.idx, 0.0) + d.base_w
+            covered = sum(power[h] for h in already)
+            best = 0
+            for p in sorted((v for h, v in power.items() if h not in already), reverse=True):
+                if covered >= target:
+                    break
+                covered += p
+                best += 1
+            new = {b.idx for b, _ in chosen} - already
+            self.assertEqual(len(new), best)
+
+
 class ThermalTests(unittest.TestCase):
     def test_etp_curtailed_room_follows_exponential(self):
         spec = THERMAL_SPECS["ac"]
@@ -228,3 +264,27 @@ class CampusTests(unittest.TestCase):
         hosts = [b for b in campus if b.get("solar_kwp")]
         self.assertEqual(len(hosts), 8)
         self.assertAlmostEqual(sum(b["solar_kwp"] for b in hosts), 500, delta=0.5)
+
+
+class PauseResendTests(unittest.TestCase):
+    """Lost pause commands are repeated while their relief is still counted as in flight."""
+
+    def _policy_after_event(self, loss):
+        from simulation import SimulationController
+        scenario = ScenarioRequest(mode="np_mrd", grid_inertia_h=3, generation_loss=0.05, seed=0,
+                                   mechanical_gain=0.15, comm_latency_s=0.25, comm_jitter_s=0.1, comm_loss=loss)
+        sim = SimulationController(scenario)
+        while sim.grid.t < 20.0:
+            sim.step(measure_nilm=False)
+        return sim, sim.fleet._policy
+
+    def test_lossy_channel_resends_pauses_within_the_window(self):
+        sim, policy = self._policy_after_event(0.4)
+        self.assertGreater(sim.fleet.shed_count, 0)
+        self.assertGreater(policy.resent_commands, 0)
+        # Nothing is still scheduled for re-sending long after the event.
+        self.assertTrue(all(until <= sim.grid.t for _, _, until in policy.resend.values()))
+
+    def test_lossless_channel_sends_each_pause_once(self):
+        _, policy = self._policy_after_event(0.0)
+        self.assertEqual(policy.resent_commands, 0)

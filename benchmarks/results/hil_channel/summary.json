@@ -50,14 +50,14 @@
       "policy": "np_mrd",
       "channel": "nominal",
       "runs": 10,
-      "nadir": 49.5018,
+      "nadir": 49.5221,
       "ufls_stages_tripped": 0.0,
       "customers_interrupted": 1.0,
       "households_curtailed": 1.0,
       "households_disconnected": 0.0,
-      "total_unserved_wh": 23.333,
+      "total_unserved_wh": 29.7778,
       "comfort_violation_degmin": 0.0,
-      "shed_count": 1.0
+      "shed_count": 6.8
     },
     {
       "loss": 0.035,
@@ -71,35 +71,35 @@
       "households_disconnected": 20.0,
       "total_unserved_wh": 1780.0336,
       "comfort_violation_degmin": 0.0,
-      "shed_count": 6.6
+      "shed_count": 0.0
     },
     {
       "loss": 0.035,
       "policy": "hybrid",
       "channel": "nominal",
       "runs": 10,
-      "nadir": 49.521,
+      "nadir": 49.5328,
       "ufls_stages_tripped": 0.0,
       "customers_interrupted": 1.0,
       "households_curtailed": 1.0,
       "households_disconnected": 0.0,
-      "total_unserved_wh": 363.549,
+      "total_unserved_wh": 366.1241,
       "comfort_violation_degmin": 0.0,
-      "shed_count": 2.0
+      "shed_count": 4.5
     },
     {
       "loss": 0.035,
       "policy": "hybrid",
       "channel": "extreme",
       "runs": 10,
-      "nadir": 49.6054,
+      "nadir": 49.6534,
       "ufls_stages_tripped": 0.0,
       "customers_interrupted": 1.0,
       "households_curtailed": 1.0,
       "households_disconnected": 0.0,
-      "total_unserved_wh": 430.5152,
+      "total_unserved_wh": 514.9073,
       "comfort_violation_degmin": 0.0,
-      "shed_count": 28.2
+      "shed_count": 2.0
     },
     {
       "loss": 0.05,
@@ -148,14 +148,14 @@
       "policy": "np_mrd",
       "channel": "nominal",
       "runs": 10,
-      "nadir": 49.5012,
+      "nadir": 49.5191,
       "ufls_stages_tripped": 0.0,
       "customers_interrupted": 2.1,
       "households_curtailed": 2.1,
       "households_disconnected": 0.0,
-      "total_unserved_wh": 484.6166,
+      "total_unserved_wh": 493.3945,
       "comfort_violation_degmin": 0.0,
-      "shed_count": 3.3
+      "shed_count": 9.6
     },
     {
       "loss": 0.05,
@@ -169,35 +169,35 @@
       "households_disconnected": 20.0,
       "total_unserved_wh": 1825.304,
       "comfort_violation_degmin": 0.0,
-      "shed_count": 8.9
+      "shed_count": 0.0
     },
     {
       "loss": 0.05,
       "policy": "hybrid",
       "channel": "nominal",
       "runs": 10,
-      "nadir": 49.4922,
+      "nadir": 49.5019,
       "ufls_stages_tripped": 0.0,
       "customers_interrupted": 2.0,
       "households_curtailed": 2.0,
       "households_disconnected": 0.0,
-      "total_unserved_wh": 492.0002,
+      "total_unserved_wh": 500.231,
       "comfort_violation_degmin": 0.0,
-      "shed_count": 3.1
+      "shed_count": 8.8
     },
     {
       "loss": 0.05,
       "policy": "hybrid",
       "channel": "extreme",
       "runs": 10,
-      "nadir": 49.4111,
-      "ufls_stages_tripped": 0.5,
-      "customers_interrupted": 11.5,
-      "households_curtailed": 1.9,
-      "households_disconnected": 9.6,
-      "total_unserved_wh": 1269.7986,
+      "nadir": 49.5152,
+      "ufls_stages_tripped": 0.0,
+      "customers_interrupted": 2.0,
+      "households_curtailed": 2.0,
+      "households_disconnected": 0.0,
+      "total_unserved_wh": 735.0973,
       "comfort_violation_degmin": 0.0,
-      "shed_count": 45.5
+      "shed_count": 3.0
     }
   ]
 }

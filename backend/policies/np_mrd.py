@@ -29,13 +29,15 @@ Over an impaired channel every curtailment command carries its send time, and th
 appliance discards an "off" command older than ``command_ttl_s`` (5 s). A curtailment
 computed from frequency measured that long ago arrives after the nadir it was meant to
 contain; without acknowledgements, applying it late only adds relief the controller has
-already re-planned around. Restore commands do not expire.
+already re-planned around. A restore command older than the TTL is obeyed only while the
+appliance's own frequency reading is in the normal band (>= 49.90 Hz).
 
 Critical (tier 0) and essential (tier 1) loads are never candidates; only enrolled,
 consenting, supported flexible (tier 2) appliances can be curtailed.
 """
 
 import numpy as np
+from scipy import sparse
 from scipy.optimize import Bounds, LinearConstraint, milp
 
 from nadir_predictor import SFRObserver
@@ -51,8 +53,9 @@ class NadirPredictivePolicy(DispatchPolicy):
 
     def __init__(self, margin_hz=0.05, restore_hysteresis_hz=0.05, actuation_delay_s=0.0,
                  inertia_error=0.0, detect_hz=0.02, comm_latency_s=0.0, comm_jitter_s=0.0,
-                 comm_loss=0.0, seed=0, command_ttl_s=5.0):
+                 comm_loss=0.0, seed=0, command_ttl_s=5.0, predictor_gain=None):
         self.comm = (comm_latency_s, comm_jitter_s, comm_loss, seed)
+        self.predictor_gain = predictor_gain    # operator's K_m if it differs from the plant's
         self.command_ttl_s = command_ttl_s
         self.margin_hz = margin_hz
         self.restore_hysteresis_hz = restore_hysteresis_hz
@@ -66,7 +69,9 @@ class NadirPredictivePolicy(DispatchPolicy):
         self.channel = CommandChannel(latency, jitter, loss, seed)
         # The controller plans with the nominal (mean) delivery delay.
         self.actuation_delay_s = max(self.actuation_delay_s, latency + jitter / 2)
-        self.observer = SFRObserver(cfg, inertia_error=self.inertia_error)
+        self.model_cfg = cfg if self.predictor_gain is None else cfg.model_copy(
+            update={"mechanical_gain": self.predictor_gain})
+        self.observer = SFRObserver(self.model_cfg, inertia_error=self.inertia_error)
         self.threshold_hz = cfg.ufls_stages[0]
         self.event_t = None
         self.f_start = None
@@ -77,10 +82,17 @@ class NadirPredictivePolicy(DispatchPolicy):
         self.normal_band_hz = cfg.threshold_recover      # 49.90 Hz, lower edge of the IEGC band
         self.went_low = self.back_in_band = False
         self.expired_commands = 0
+        self.held_restores = 0
+        self.resend = {}             # id(device) -> (building, device, resend until): pauses not yet confirmed
+        self.resent_commands = 0
 
     def _pending(self, now):
-        self.in_flight = [(t, p) for t, p in self.in_flight if t > now]
-        return sum(p for _, p in self.in_flight)
+        """Commanded change not yet visible in the observer's 1 s averaged deficit: all of
+        it before the expected delivery, then the share of the averaging window that still
+        holds samples taken before delivery (otherwise it would be counted twice)."""
+        window = self.observer.window_s
+        self.in_flight = [(t, p) for t, p in self.in_flight if t + window > now]
+        return sum(p * min(1.0, (t + window - now) / window) for t, p in self.in_flight)
 
     # ----------------------------------------------------------------- policy
     def dispatch(self, fleet, now, frequency, rocof, supply, available, load, allow_absorption):
@@ -117,7 +129,9 @@ class NadirPredictivePolicy(DispatchPolicy):
                            "policy": self.name}
             return
 
-        candidates = [(b, d) for b, d in enrolled if d.is_on and d.eligible(now) and not d.absorbing]
+        self._resend_pauses(fleet, now)
+        candidates = [(b, d) for b, d in enrolled if d.is_on and d.eligible(now) and not d.absorbing
+                      and id(d) not in self.resend]
         available_w = sum(d.base_w for _, d in candidates)
         deficit = observer.deficit() + self._pending(now)
         target = self.threshold_hz + self.margin_hz
@@ -163,16 +177,23 @@ class NadirPredictivePolicy(DispatchPolicy):
             minima = self.observer.predict_minimum(-grid, delay_s=self.actuation_delay_s, deficit=deficit)
             ok = np.nonzero(minima >= target)[0]
             if len(ok) == 0:
-                return max_pu, None, float(minima[-1])
+                # Target out of reach (relief arrives too late to lift the minimum that far):
+                # stop where more relief no longer raises the predicted minimum.
+                target = float(minima[-1]) - 1e-3
+                ok = np.nonzero(minima >= target)[0]
             j = ok[0]
             lo, hi = (grid[j - 1] if j > 0 else 0.0), grid[j]
             if hi - lo <= 2e-4:
                 break
         return float(hi), None, None
 
+    EXACT_LIMIT = 2000   # appliances; above this, the customer count is solved by sorting (see _select_large)
+
     def _select(self, candidates, target_w, now):
         """Covering knapsack: min new customers interrupted, then thermal/charging slack."""
         n = len(candidates)
+        if n > self.EXACT_LIMIT:
+            return self._select_large(candidates, target_w, now)
         households = sorted({customer(b) for b, _ in candidates}, key=str)
         index = {h: j for j, h in enumerate(households)}
         m = len(households)
@@ -186,13 +207,12 @@ class NadirPredictivePolicy(DispatchPolicy):
         household_cost = np.array([0.0 if h in self.event_households else 1.0 for h in households])
         c = np.concatenate([e1 * locked + e2 * risk, household_cost])
         power = np.array([d.base_w for _, d in candidates])
-        rows = [np.concatenate([power, np.zeros(m)])]
-        lower, upper = [target_w], [np.inf]
-        link = np.zeros((n, n + m))
-        for i, (b, _) in enumerate(candidates):
-            link[i, i] = 1.0
-            link[i, n + index[customer(b)]] = -1.0
-        constraints = [LinearConstraint(np.array(rows), lower, upper),
+        cover = sparse.csr_matrix(np.concatenate([power, np.zeros(m)])[None, :])
+        # x_i <= y_customer(i): sparse, two non-zeros per appliance (scales to 10^5 appliances).
+        cols = np.array([index[customer(b)] for b, _ in candidates]) + n
+        link = sparse.csr_matrix((np.tile([1.0, -1.0], n), (np.repeat(np.arange(n), 2),
+                                  np.column_stack([np.arange(n), cols]).ravel())), shape=(n, n + m))
+        constraints = [LinearConstraint(cover, [target_w], [np.inf]),
                        LinearConstraint(link, -np.inf, 0.0)]
         result = milp(c, constraints=constraints, integrality=np.ones(n + m),
                       bounds=Bounds(0, 1), options={"time_limit": 0.5})
@@ -206,6 +226,51 @@ class NadirPredictivePolicy(DispatchPolicy):
             chosen.append(candidates[i])
             total += power[i]
         return chosen
+
+    def _select_large(self, candidates, target_w, now):
+        """Large fleets. The first objective, the fewest new customers, is solved exactly: once a
+        customer is interrupted its other appliances cost nothing in that objective, so the
+        least number of new customers is the smallest k for which the customers already
+        interrupted plus the k new customers with the most flexible power cover the target.
+        Within the chosen customers, appliances are taken in order of guaranteed deferred
+        energy per watt (then comfort risk) and surplus appliances are dropped; this second
+        step is a greedy heuristic, not the exact lexicographic optimum."""
+        power = np.array([d.base_w for _, d in candidates])
+        locked = np.array([d.base_w * d.lockout_duration for _, d in candidates])
+        risk = np.array([d.thermal.comfort_risk(now) if getattr(d, "thermal", None) else 0.5
+                         for _, d in candidates])
+        owner = [customer(b) for b, _ in candidates]
+        per_customer = {}
+        for i, h in enumerate(owner):
+            per_customer[h] = per_customer.get(h, 0.0) + power[i]
+        free = {h for h in per_customer if h in self.event_households}
+        covered = sum(per_customer[h] for h in free)
+        chosen_customers = set(free)
+        for h in sorted((h for h in per_customer if h not in free), key=lambda h: (-per_customer[h], str(h))):
+            if covered >= target_w:
+                break
+            chosen_customers.add(h)
+            covered += per_customer[h]
+        pool = [i for i in range(len(candidates)) if owner[i] in chosen_customers]
+        pool.sort(key=lambda i: (locked[i] / max(power[i], 1e-9), risk[i]))
+        picked, total = [], 0.0
+        for i in pool:
+            if total >= target_w:
+                break
+            picked.append(i)
+            total += power[i]
+        # Every new customer must keep at least one appliance, or a smaller cover would exist;
+        # drop other surplus appliances, the most deferred energy first.
+        count = {}
+        for i in picked:
+            count[owner[i]] = count.get(owner[i], 0) + 1
+        keep = set(picked)
+        for i in sorted(picked, key=lambda i: -locked[i]):
+            if total - power[i] >= target_w and (owner[i] in free or count[owner[i]] > 1):
+                keep.discard(i)
+                total -= power[i]
+                count[owner[i]] -= 1
+        return [candidates[i] for i in picked if i in keep]
 
     def _shed(self, fleet, now, frequency, candidates, target_w):
         if not candidates:
@@ -231,6 +296,10 @@ class NadirPredictivePolicy(DispatchPolicy):
         self._record_shed(fleet, now, candidates, target_w, relief_w, reasons)
         if self.actuation_delay_s > 0:
             self.in_flight.append((now + self.actuation_delay_s, -relief_w / fleet.baseline_macro_w))
+        if self.channel.loss > 0:
+            until = now + self.actuation_delay_s + self.observer.window_s
+            for building, device in chosen:
+                self.resend[id(device)] = (building, device, until)
         fleet.shed_count += len(chosen)
         fleet.power_dirty = True
         if fleet.first_shed_at is None:
@@ -338,6 +407,18 @@ class NadirPredictivePolicy(DispatchPolicy):
         return picked_w
 
     # ------------------------------------------------------------- actuation
+    def _resend_pauses(self, fleet, now):
+        """The channel has no acknowledgement, so a lost pause would only show up once the
+        relief it was counted for failed to appear in the averaged deficit. Each cycle, pauses
+        whose relief is still counted as in flight are therefore sent again; a pause is
+        idempotent (an appliance already off ignores it), so a duplicate does no harm."""
+        if not self.resend:
+            return
+        self.resend = {k: v for k, v in self.resend.items() if v[2] > now}
+        for building, device, _ in self.resend.values():
+            self.channel.send(now, ("off", building, device, now))
+            self.resent_commands += 1
+
     def _send(self, fleet, now, action, building, device):
         if self.channel.ideal:
             self._apply(fleet, now, action, building, device)
@@ -346,6 +427,7 @@ class NadirPredictivePolicy(DispatchPolicy):
 
     def on_step(self, fleet, now, frequency):
         self.observer.track(now, frequency)
+        self.local_hz = frequency
         for action, building, device, sent in self.channel.due(now):
             self._apply(fleet, now, action, building, device, sent)
 
@@ -365,6 +447,13 @@ class NadirPredictivePolicy(DispatchPolicy):
                 device.restore_at = now + device.lockout_duration
             return
         device.restore_sent = None
+        if (sent is not None and now - sent > self.command_ttl_s
+                and getattr(self, "local_hz", self.normal_band_hz) < self.normal_band_hz):
+            # A stale reconnection is obeyed only if the appliance's own frequency reading is
+            # back in the normal band; otherwise it could land during the dip it was not
+            # meant for. The appliance stays paused and the controller re-sends later.
+            self.held_restores += 1
+            return
         if device.shed_at is None or not building.energized or not device.can_turn_on(now):
             return
         if device.turn_on(now):
