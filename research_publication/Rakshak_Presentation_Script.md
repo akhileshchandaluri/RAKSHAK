@@ -153,13 +153,15 @@ NP-MRD has a weakness. It can only act after its next half-second cycle **plus**
 
 The hybrid fixes this the way power-system protection does it. Think of fire sprinklers: you do not phone the fire station and wait; each sprinkler is set in advance and opens on its own when it feels the heat.
 
-Every 60 seconds, before anything has happened, the hybrid asks: "If we lost 1 % of generation, which appliances would we need? If 2 %? ... up to 30 %?" This gives a ladder. Each rung adds a few more appliances, and each appliance gets a trigger: "trip if frequency falls faster than this many hertz per second." Bigger events fall faster, so they trip more rungs. When a real event happens, each appliance measures frequency itself and trips within 0.25 s. No command has to arrive.
+Every 60 seconds, before anything has happened, the hybrid asks: "If we lost 1 % of generation, which appliances would we need? If 2 %? ... up to 30 %?" This gives a ladder. Each rung adds a few more appliances, and each appliance gets a trigger: "trip if frequency falls faster than this many hertz per second." Bigger events fall faster, so they trip more rungs. When a real event happens, each appliance measures frequency itself and trips within a fraction of a second. No command has to arrive.
 
-### C6. The communication channel and the 5-second expiry (30 s)
+### C6. The communication channel and the 5-second rules (30 s)
 
-In the simulation, every central command goes through a channel with delay and packet loss. Each pause command carries the time it was sent, and an appliance ignores any pause command older than 5 seconds.
+In the simulation, every central command goes through a channel with delay and packet loss. Each command carries the time it was sent. An appliance ignores any pause command older than 5 seconds, and it obeys a restore command older than 5 seconds only if its own frequency reading is back at 49.90 Hz or above.
 
-We added this after an honest mistake. When we first tested delays of 13 to 23 seconds, late commands arrived in bursts after the dip was over and paused appliances that were no longer needed. A command computed from old frequency is worse than no command. Restore and arming messages never expire.
+We added both rules after honest mistakes. When we first tested delays of 13 to 23 seconds, late pause commands arrived after the dip was over and paused appliances that were no longer needed. Late restore commands were just as bad: they arrived while frequency was still recovering, and the returning load caused a second dip. A command computed from old frequency is worse than no command. Arming messages never expire.
+
+**Not fooled by faults.** The hybrid's appliances also check, as RoCoF relays do, that their own frequency is at or below 49.95 Hz, that the steep fall is seen on two readings in a row, and that they have not seen frequency above 50.05 Hz or a voltage dip in the last 5 seconds. Those are the fingerprints of a short circuit, not a lost generator.
 
 ### C7. What we compared against (30 s)
 
@@ -195,7 +197,7 @@ Go through the **Story** view; it has seven scenes.
 4. **A simple threshold rule.** "Our first-phase fix: start pausing at 49.6 Hz. It saves the feeder, but notice how many buildings turn amber. It takes far more than needed."
 5. **Rakshak.** "Now NP-MRD. The feeder stays closed. Only a few buildings turn amber, and frequency settles just above the line." Click a decision marker to open the explainer and read out the numbers from C3.
 6. **Delayed commands.** "Here the screen is split. On the left, central NP-MRD with slow communication; on the right, the pre-armed hybrid. The hybrid acts on its own, before any command could arrive."
-7. **Results.** "And this is not one lucky run. These are the averages over 1,350 simulations."
+7. **Results.** "And this is not one lucky run. These are the averages over 1,620 simulations."
 
 Then, if time allows:
 
@@ -215,9 +217,9 @@ Use `docs/screenshots/twin-1-twin-photoreal.png` (campus), `twin-2-aufls-photore
 
 ### E0. How we tested (30 s)
 
-We built a 500-building neighbourhood: 466 houses, 25 apartment blocks, six clinics, a shop, a vaccine cold store and a water pumping station. We ran 1,350 simulations in the main experiment, varying inertia (H = 5, 3, 2 s), the size of the loss (2, 3.5 and 5 %), how many homes take part (25, 50, 100 %), and 10 random seeds. The runs are **paired**: a seed fixes which homes own and use which appliances, so every policy faces exactly the same homes. That makes the comparison fair.
+We built a 500-building neighbourhood: 466 houses, 25 apartment blocks, six clinics, a shop, a vaccine cold store and a water pumping station. We ran 1,620 simulations in the main experiment, six methods each, varying inertia (H = 5, 3, 2 s), the size of the loss (2, 3.5 and 5 %), how many homes take part (25, 50, 100 %), and 10 random seeds. The runs are **paired**: a seed fixes which homes own and use which appliances, so every policy faces exactly the same homes. That makes the comparison fair.
 
-In total there are seven experiments, E1 to E7, plus the calibration.
+In total there are nine experiments, E1 to E9, plus the calibration.
 
 ### E1. The main result (1 min)
 
@@ -226,12 +228,13 @@ In total there are seven experiments, E1 to E7, plus the calibration.
 | Policy | Customers interrupted per event | AUFLS stages | Lowest frequency |
 |---|---|---|---|
 | AUFLS only | 11.1 | 0.56 | 49.475 Hz |
+| Adaptive AUFLS | 2.7 | 0.56 | 49.453 Hz |
 | Threshold heuristic | 12.4 | 0 | 49.603 Hz |
 | Edge relays | 15.1 | 0 | 49.753 Hz |
-| **NP-MRD** | **1.1** | **0** | 49.542 Hz |
-| Hybrid | 1.4 | 0 | 49.546 Hz |
+| **NP-MRD** | **1.1** | **0** | 49.548 Hz |
+| Hybrid | 1.4 | 0 | 49.552 Hz |
 
-NP-MRD interrupted 9.7 times fewer customers than AUFLS alone, and 10.9 times fewer than the threshold heuristic. AUFLS operated in 150 of 270 runs when it was alone, and in none of the 270 NP-MRD runs or the 270 hybrid runs. On paired seeds, the reduction against AUFLS is 10.0 customers per event, with a 95 % confidence interval of 8.8 to 11.1, and a Wilcoxon test gives p = 4.1 x 10^-28.
+NP-MRD interrupted 9.7 times fewer customers than AUFLS alone, 2.4 times fewer than adaptive AUFLS and 10.9 times fewer than the threshold heuristic. Adaptive AUFLS sizes its steps from the first rate of fall, so it cuts fewer homes, but it still operated in the same 150 runs and still opens whole feeders. AUFLS operated in 150 of 270 runs when it was alone, and in none of the 270 NP-MRD runs or the 270 hybrid runs. On paired seeds, the reduction against AUFLS is 10.0 customers per event, with a 95 % confidence interval of 8.8 to 11.1, and a Wilcoxon test gives p = 4.1 x 10^-28.
 
 Point at the frequency plot: AUFLS removes a full 5 % block for a smaller loss, so frequency overshoots above 50 Hz. The heuristic starts too early and also takes too much. NP-MRD and the hybrid take just enough and hold frequency just above the line.
 
@@ -241,7 +244,9 @@ Point at the frequency plot: AUFLS removes a full 5 % block for a smaller loss, 
 
 **SHOW:** Fig. 3 of the conference paper.
 
-We delayed central commands from 0 to 2 s and dropped up to 40 % of them. Central NP-MRD is fine while the delay is short compared with the few seconds before the nadir. Up to 1 s, frequency stayed above 49.4 Hz in all but one combination. At 2 s its relief always arrived too late; with 40 % loss it caused one AUFLS stage per run and 24.1 customers interrupted on average. The hybrid did not care: AUFLS never operated under it in any combination.
+We delayed central commands from 0 to 2 s and dropped up to 40 % of them. The loss happens at 40 s, after the hybrid's arming messages have arrived. Central NP-MRD re-sends pause commands until their effect should show, so up to 0.5 s delay AUFLS never operated, at any loss rate. At 1 s it operated in a few runs once commands were also lost (up to 0.4 stages on average). At 2 s its relief always arrived too late: one AUFLS stage every run and about 22 customers interrupted. The hybrid did not care: AUFLS never operated under it in any combination, it interrupted at most 2.5 customers, and the lowest frequency was 49.486 Hz.
+
+If asked: in our first run the loss came at 5 s, before arming had finished, and in 3 of 150 hybrid runs at 2 s delay frequency dipped 2 to 4 mHz below 49.4 Hz. We report that in the paper.
 
 ### E3 to E5. Margin, wrong inertia, textbook governor (30 s)
 
@@ -249,27 +254,39 @@ We delayed central commands from 0 to 2 s and dropped up to 40 % of them. Centra
 - **Wrong inertia estimate (E4):** an estimate up to 30 % too high did no harm. One 30 % too low let AUFLS operate in 2 of 10 seeds. So a real deployment needs a decent inertia estimate.
 - **Textbook governor and big losses of 10 and 18 % (E5):** both controllers still avoided AUFLS with several times fewer customers than the heuristic. At 18 % they deferred more energy, because the optimiser prefers a few large appliances such as EV chargers. That is a trade-off a utility could choose differently.
 
-### E6. A real network: the IEEE 39-bus system (1 min)
+### E8. Stronger governors (30 s)
 
-**SHOW:** Fig. 4 and Table III of the conference paper.
+**SHOW:** Fig. "gain sweep" of the long paper (or Test 8 in the report).
+
+Our calibration only tells us the governors are **at most** this strong. So we kept the controller's model at 0.15 and made the simulated grid's governors stronger, up to the textbook 0.95, for 5 % and 10 % losses (396 runs). Neither Rakshak controller let AUFLS operate at any strength. A stronger grid only makes Rakshak a bit cautious: at 5 % loss with strong governors, AUFLS alone would not have operated, yet Rakshak still paused appliances in one or two homes. Telling the model the true strength cut that from 3.5 to 2.1 customers on average. At 10 % loss, AUFLS alone interrupted 20 to 52 customers, Rakshak 4.7 to 7.8.
+
+### E9. Does it scale? (20 s)
+
+We timed the optimiser on fleets of 1,000 to 200,000 appliances on one processor core. Up to 2,000 appliances the exact solver takes under half a second. At 10,000 it runs out of time and returns a poor answer (989 customers when 557 are enough), so for big fleets we sort homes by how much flexible load they have. That still gives the exact fewest homes: 200,000 appliances took 0.3 s and chose 11,007 homes, the true minimum. Picking the biggest appliances first would need about 80 % more homes.
+
+### E6. A real network: the IEEE 39-bus system (1.5 min)
+
+**SHOW:** the 39-bus table of the conference paper (or the Results page of the twin).
 
 Up to here, the controller and the simulated grid used the same simple model, and everyone saw the same frequency. That is too kind. So we tested on the IEEE 39-bus system in ANDES, an open-source power-system simulator, with ten detailed machines, governors, exciters and stabilisers. Every bus has its own frequency and its own relays. The controller's model was fitted on **other** disturbance locations than the one tested.
 
-- AUFLS alone operated in 12 of 18 events.
-- **The hybrid avoided AUFLS in all 36 of its runs** (two ways of fitting the predictor), never went above 50.05 Hz, used only about 1.4 times the relief of a perfect "oracle", and its first appliances tripped on average 0.10 s after the event.
-- **Central NP-MRD struggled.** It avoided AUFLS in 16 of 18 events but over-reacted: on average 3.7 times the oracle's relief, with frequency above 50.05 Hz in 6 events.
+- AUFLS alone operated in 12 of 18 events. Adaptive AUFLS operated in the same 12, shed about a third as much, but let one bus fall to 49.19 Hz, and it still cuts whole feeders.
+- **Both Rakshak controllers avoided AUFLS in all 36 of their runs** (two ways of fitting the predictor) and never went above 50.05 Hz. NP-MRD used about 1.4 times the relief of a perfect "oracle"; the hybrid about 1.7 times, and its first appliances tripped 0.21 s after the event on average.
+- **Our first version of NP-MRD failed this test**, and we kept it in the table: AUFLS in 2 events, above 50.05 Hz in 6, 3.7 times the oracle's relief. We found three causes: it counted relief twice (it forgot relief once delivered, but its one-second average had not yet seen it), it asked for everything when the target was out of reach, and it read the average load-bus frequency, which lagged the true system frequency by about 50 mHz. Fixing the first two was not enough; reading frequency at the generator buses, as phasor measurement units do, fixed the rest.
 
-Why? At the moment of its first decision, the average frequency at the load buses was lagging the true system frequency by about 50 mHz, so the shortfall looked small. By the time it acted, it panicked and asked for everything. And the first-0.2-second RoCoF differed by a factor of up to 5 between buses in the same event. A single central estimate cannot cope with that spread; local triggers do not need one.
+**Faults and noise.** We also hit the grid with short circuits, line trips, a 0.3 s load spike and 10 mHz measurement noise. AUFLS, adaptive AUFLS and NP-MRD never acted. Without its checks, the hybrid tripped on every short circuit, up to 7 % of load, and frequency then shot to 51.1 Hz. With the checks, nothing tripped except under the load spike, a real but brief shortfall, at most 0.4 % of load.
 
-**TIP:** Say clearly: "This negative result is the reason the hybrid exists." Examiners like this.
+**Recovery.** We also ran 90 s with the power stations' automatic control and staged reclosing in 1 % steps. AUFLS never re-tripped in 24 runs, and frequency stayed above 49.73 Hz.
+
+**TIP:** Say clearly: "We report how our first version failed and what fixed it." Examiners like this.
 
 ### E7. Delays measured on a real testbed (45 s)
 
 We replayed the two communication conditions of the Oyefeso testbed. The "extreme" one has delays around 18 s with 5 to 10 % packet loss.
 
 - Every central command arrived 13 to 23 s late and expired, so central NP-MRD became the same as AUFLS alone: stage 1 operated in all 10 runs.
-- The hybrid, armed beforehand, avoided AUFLS in every 3.5 % run, with 1 customer interrupted on average.
-- At a 5 % loss, it avoided AUFLS in 5 of 10 runs. In the other 5, the nadir was 49.394 to 49.399 Hz, just a few millihertz below the setting. The reason: the arming plan was 40 s old and some armed appliances had switched off on their thermostats since. With a working channel, the central loop fills that gap within a second; here it could not. **Refreshing the plan more often is our clearest next step.**
+- The hybrid, armed beforehand, avoided AUFLS in **every** run at both loss sizes, with 1 customer interrupted on average at 3.5 % and 2 at 5 %.
+- Our first version failed in 5 of 10 runs at 5 %. The cause was the same double counting: the central loop sent restore commands during the event, and on this channel they arrived about 18 s later, just as frequency was recovering, causing a second dip. With correct counting those restores are no longer sent, and the restore rule of C6 would hold back any that were.
 
 ---
 
@@ -283,7 +300,7 @@ We replayed the two communication conditions of the Oyefeso testbed. The "extrem
 2. **Customers first.** The relief is assigned with a covering knapsack that minimises the number of customers interrupted (the SAIFI view), then deferred energy, then comfort, while respecting compressor lockout and consent.
 3. **Pre-armed nested ladder.** We took the idea of special protection schemes (decide in advance, trigger locally) and applied it to household appliances. Each rung is computed from the calibrated model, and each appliance gets a model-derived RoCoF trigger. This makes the scheme work under command delays that defeat central control.
 4. **Calibration to Indian events.** Using the Rajasthan 2023 and Khavda 2026 events, we showed that textbook governor parameters overstate the response actually available in the first seconds (0.95 against about 0.15).
-5. **Three-level evaluation, including failures.** Paired simulations, a full-dynamics 39-bus network with a held-out predictor, and delays measured on a physical testbed. We report where central dispatch fails, and why.
+5. **Three-level evaluation, including failures.** Paired simulations against ordinary and adaptive AUFLS across governor strengths, a full-dynamics 39-bus network with a held-out predictor, faults and recovery, and delays measured on a physical testbed. We report how our first central controller failed, and what fixed it.
 6. **An explainable campus twin.** Every pause is recorded with its reason and shown on a twin of our own campus, built from documented inventories and checked against the electricity bill.
 
 **What is not new (say this if asked; it shows you know the field):**
@@ -302,8 +319,9 @@ Our contribution is the **combination**: sizing to the minimum from a limiter-aw
 - Everything is simulation. No real appliance was switched in a field trial.
 - The neighbourhood study treats the area as a single point of the grid; the 39-bus study has no distribution feeders.
 - The calibration uses two events, both stopped by AUFLS, so the governor gain is bounded rather than exactly identified.
-- Central NP-MRD is fragile on a real network at low inertia; we have not fixed that.
-- The hybrid's plan is refreshed only every 60 s, which cost it at the largest loss under the slowest channel.
+- On the network, central NP-MRD needs frequency measured at generator buses; with load-bus averages it reacted late.
+- The hybrid's fault checks make it trip a little later and take more relief, and a short load spike can still trip a few appliances.
+- The ownership shares (55 % of homes with AC) describe a well-off city area; nationally, 17 % of city homes have an AC (BEE and CLASP survey, 2026).
 - Appliance behaviour, consent and comfort are modelled. The campus inventory is partly estimated, and the usage factor is fitted to one month of billing.
 
 ---
@@ -363,16 +381,16 @@ AUFLS stays in place underneath, so protection is no worse than today. We have n
 A smart plug or an inverter air conditioner can measure grid frequency from the voltage waveform. We model a local error of up to 15 mHz and compute RoCoF over a 0.2 s window.
 
 **Q8. What if the armed appliances are not running when the event happens?**
-That is exactly the E7 failure at 5 %. The plan is refreshed every 60 s, and between refreshes some air conditioners cycle off. The fix is to refresh more often or over-arm slightly. On a normal channel the central loop covers the gap within a second.
+The plan is refreshed every 60 s, so between refreshes some armed air conditioners may have cycled off. The ladder has spare rungs above the needed one, so a few missing units are covered, and on a normal channel the central loop adds relief within a second. In the slow-channel test the hybrid still avoided AUFLS in every run. For larger losses, refreshing more often or over-arming slightly would help.
 
-**Q9. Why did central NP-MRD fail on the 39-bus system?**
-At its first decision, the average load-bus frequency lagged the system frequency by about 50 mHz, so it underestimated the shortfall. Then it acted late and over-corrected. Bus RoCoF differed by up to 5 times between buses. Local triggers avoid the need for one central estimate.
+**Q9. Why did your first NP-MRD fail on the 39-bus system, and how did you fix it?**
+Three reasons. It forgot relief as soon as it was delivered, although its one-second average had not yet seen the effect, so it asked again (double counting). When the target was out of reach it asked for everything. And the average load-bus frequency lagged the system frequency by about 50 mHz, so its first decision saw almost no shortfall. We now count relief until the average has absorbed it, ask for the least relief that reaches the best achievable minimum, and read frequency at the generator buses. With these fixes it avoided AUFLS in all 18 events with no over-frequency.
 
 **Q10. Why the IEEE 39-bus system and not the Indian grid?**
 A detailed dynamic model of the Indian grid is not public. The 39-bus system is the standard benchmark with full machine dynamics, and ANDES is open source, so anyone can reproduce our results.
 
 **Q11. What is the oracle?**
-For each event it finds, by bisection, the least uniform relief applied 0.25 s after the event that just avoids AUFLS. It knows the future, so it is a lower bound that no real controller can beat. The hybrid used about 1.4 times that amount.
+For each event it finds, by bisection, the least uniform relief applied 0.25 s after the event that just avoids AUFLS. It knows the future, so it is a lower bound that no real controller can beat. NP-MRD used about 1.4 times that amount and the hybrid about 1.7 times.
 
 **Q12. How is this different from Oyefeso et al.?**
 They built a physical testbed where air conditioners follow a balancing signal over minutes, using PI, Markov and packetised controllers. We work on the seconds after a contingency. We took from them the air-conditioner lockout and start-up surge, the idea of a small physical fleet extended by a virtual one, and their measured communication delays. We credit them in the paper and the report.
@@ -399,10 +417,10 @@ The central loop refines the relief during the event and decides when to restore
 The equipment inventory comes from the NAAC report and datasheets. One usage factor (0.23) matches the April 2024 bill (432 kW average). Replaying the two Indian events with the campus reproduces the recorded nadirs within 3 mHz. A per-building audit checks every building in every frame of every scenario.
 
 **Q20. What did you learn that surprised you?**
-Two things: how much weaker the real governor response is than the textbook value, and how badly a reasonable central controller can behave on a real network. Both pushed us toward the pre-armed design.
+Two things: how much weaker the real governor response is than the textbook value, and how a small bookkeeping error (counting relief twice) and a lagging frequency reading made a reasonable central controller misbehave on a real network. Both pushed us toward the pre-armed design and toward testing every claim on a model the controller does not know.
 
-**Q21. What is the 5-second expiry?**
-A pause command older than 5 s is ignored by the appliance, because it was computed from frequency that is no longer current. Without it, very late commands paused appliances after the dip had passed.
+**Q21. What are the 5-second rules?**
+A pause command older than 5 s is ignored by the appliance, because it was computed from frequency that is no longer current. A restore command older than 5 s is obeyed only once the appliance itself measures 49.90 Hz or more. Without these rules, very late pauses arrived after the dip had passed and very late restores could cause a second dip.
 
 **Q22. Is the paper published?**
 Not yet. It is prepared in IEEE format, in a journal version and a 6-page conference version. Suitable venues include IEEE Access or IEEE Transactions on Smart Grid for the full version, and NPSC or ISGT Asia for the conference version.
@@ -415,25 +433,29 @@ Not yet. It is prepared in IEEE format, in a journal version and a 6-page confer
 |---|---|
 | AUFLS stages (India) | 49.4 / 49.2 / 49.0 / 48.8 Hz, shedding 5 / 6 / 7 / 7 % of demand |
 | Rajasthan event, 15 May 2023 | 7,120 MW lost, 49.98 to 49.40 Hz |
-| Khavda event, 13 May 2026 | 8,963 MW lost, 49.95 to 49.39 Hz; stage 1 shed 1,476 MW against 3,640 MW planned (Western Region) |
+| Khavda event, 13 May 2026 | 8,963 MW lost, 49.95 to 49.39 Hz; stage 1 shed 1,476 MW against 3,640 MW planned (Western Region), per a summary of the WRPC enquiry report |
 | Great Britain, 9 Aug 2019 | about 1.1 million customers disconnected |
 | Governor gain | textbook 0.95 (error 0.32 to 0.43 Hz); calibrated 0.15 (held-out error at most 0.007 Hz) |
 | Target nadir | 49.45 Hz (49.4 + 0.05 margin) |
 | NP-MRD cycle | every 0.5 s, 20-second prediction horizon |
-| Hybrid | plan every 60 s, 30 rungs of 1 % each, local trip within 0.25 s, RoCoF over 0.2 s |
-| Command expiry | 5 s for pause commands |
+| Hybrid | plan every 60 s, 30 rungs of 1 % each, RoCoF over 0.2 s; trips only at f at or below 49.95 Hz, on 2 readings in a row, not within 5 s of f above 50.05 Hz or V below 0.8 pu |
+| Command rules | pause older than 5 s ignored; restore older than 5 s waits for 49.90 Hz |
 | Study area | 500 buildings: 466 houses, 25 apartment blocks, 6 clinics, 1 shop, cold store, water pumping station |
 | Flexible share of demand | 15 / 31 / 62 % at 25 / 50 / 100 % enrollment |
-| Main experiment (E1) | 1,350 paired runs, 27 cases, 10 seeds |
-| Customers interrupted (E1) | AUFLS 11.1, heuristic 12.4, edge 15.1, NP-MRD 1.1, hybrid 1.4 |
-| AUFLS operated (E1) | 150 of 270 runs alone; 0 of 270 with NP-MRD; 0 of 270 with the hybrid |
-| Ratios | 9.7x fewer than AUFLS, 10.9x fewer than heuristic |
+| Main experiment (E1) | 1,620 paired runs, 6 methods, 27 cases, 10 seeds |
+| Customers interrupted (E1) | AUFLS 11.1, adaptive AUFLS 2.7, heuristic 12.4, edge 15.1, NP-MRD 1.1, hybrid 1.4 |
+| AUFLS operated (E1) | 150 of 270 runs alone (also 150 with adaptive AUFLS); 0 of 270 with NP-MRD; 0 of 270 with the hybrid |
+| Ratios | 9.7x fewer than AUFLS, 2.4x fewer than adaptive AUFLS, 10.9x fewer than heuristic |
 | Statistics | paired change -10.0 (95 % CI -11.1 to -8.8), Wilcoxon p = 4.1 x 10^-28 |
-| E2 | central fails at 2 s latency (24.1 customers, 1 stage with 40 % loss); hybrid never lets AUFLS operate |
-| E6 (39-bus) | AUFLS alone 12/18 events; hybrid 0/36 AUFLS, 1.4x oracle, first trip 0.10 s; NP-MRD 2/18 AUFLS, 3.7x oracle, 6 runs above 50.05 Hz |
-| E7 (extreme channel) | delay 12.8 + up to 10.4 s; central = AUFLS (10/10); hybrid 0/10 at 3.5 %, 5/10 AUFLS at 5 % |
+| E2 | central safe up to 0.5 s; fails at 2 s (1 stage, about 22 customers); hybrid never lets AUFLS operate (at most 2.5 customers) |
+| E6 (39-bus) | AUFLS alone 12/18 events (adaptive AUFLS also 12/18, lowest bus 49.19 Hz); NP-MRD 0/36 AUFLS, 1.4x oracle; hybrid 0/36, 1.7x oracle, first trip 0.21 s; none above 50.05 Hz. First NP-MRD design: 2/18 AUFLS, 3.7x oracle, 6 above 50.05 Hz |
+| E6 faults and noise | unsupervised hybrid tripped in every fault run (up to 7.2 % of load, then 51.14 Hz); supervised: no trips on faults, line trips or noise; spike up to 0.4 % |
+| E6 recovery | 0 AUFLS re-trips in 24 reclosing runs; frequency above 49.73 Hz |
+| E8 (governor strength) | plant gain 0.15 to 0.95, 396 runs: no AUFLS under NP-MRD or the hybrid at any gain; told the true gain, NP-MRD 2.1 instead of 3.5 customers |
+| E9 (scaling) | 200,000 appliances: 0.30 s, 11,007 customers = exact minimum; MILP at 10,000 stopped at 989 vs 557; arming plan at most 4.4 s |
+| E7 (extreme channel) | delay 12.8 + up to 10.4 s; central = AUFLS (10/10); hybrid 0/10 AUFLS at both 3.5 % and 5 % (first design: 5/10 at 5 %) |
 | Campus twin | 67 buildings; usage factor 0.23; 432 kW average (April 2024); replay within 3 mHz |
-| Tests | 47 automated test functions, per-building audit, bill and event validation |
+| Tests | 50 automated tests, per-building audit, bill and event validation |
 
 ---
 

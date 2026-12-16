@@ -276,25 +276,7 @@ class FleetSimulator:
         self.baseline_macro_w = sum(b.get_total_power_w(0.0) for b in self.macro_fleet)
         self.ufls_feeder_tripped = [False] * 4
         self.feeder_excess_w = 0.0
-        self.stage_blocks = []
-        remaining = [b for b in self.macro_fleet if b.b_type not in {"clinic", "cold_chain", "water_service", "campus"}]
-        fractions = list(self.cfg.ufls_relief)
-        if getattr(self, "campus_aufls_stage1", False):
-            # Declared assumption: RVCE's single 11 kV HT feeder is on AUFLS stage 1, so a
-            # stage-1 operation disconnects the whole campus at once. The health centre
-            # (essential building) is on a protected supply, as AUFLS schemes exclude
-            # feeders serving hospitals. Locally the whole feeder opens; for frequency the
-            # stage still delivers the scheme's share (see feeder_excess_w), because
-            # nationally that share is spread over many feeders.
-            self.stage_blocks.append([b for b in self.campus_buildings if not getattr(b, "essential_building", False)])
-            fractions = fractions[1:]
-        for fraction in fractions:
-            group, watts = [], 0.0
-            while remaining and watts < fraction * self.baseline_macro_w:
-                b = remaining.pop(0)
-                group.append(b)
-                watts += b.get_total_power_w(0)
-            self.stage_blocks.append(group)
+        self.partition_stages(self.cfg.ufls_relief)
         self.ufls_relief_w = [0.0] * 4
         self.faulted_feeder = None
         self.ufls_stage_timers = [0.0] * 4
@@ -324,6 +306,29 @@ class FleetSimulator:
         self.next_maintenance = 0.0
         self.power_dirty = True
         self.demand_cycles = []
+
+    def partition_stages(self, fractions):
+        """Assign non-exempt buildings, in fixed feeder order, to the AUFLS stages so that
+        stage k opens at least fractions[k] of baseline load (whole blocks only)."""
+        self.stage_blocks = []
+        remaining = [b for b in self.macro_fleet if b.b_type not in {"clinic", "cold_chain", "water_service", "campus"}]
+        fractions = list(fractions)
+        if getattr(self, "campus_aufls_stage1", False):
+            # Declared assumption: RVCE's single 11 kV HT feeder is on AUFLS stage 1, so a
+            # stage-1 operation disconnects the whole campus at once. The health centre
+            # (essential building) is on a protected supply, as AUFLS schemes exclude
+            # feeders serving hospitals. Locally the whole feeder opens; for frequency the
+            # stage still delivers the scheme's share (see feeder_excess_w), because
+            # nationally that share is spread over many feeders.
+            self.stage_blocks.append([b for b in self.campus_buildings if not getattr(b, "essential_building", False)])
+            fractions = fractions[1:]
+        for fraction in fractions:
+            group, watts = [], 0.0
+            while remaining and watts < fraction * self.baseline_macro_w:
+                b = remaining.pop(0)
+                group.append(b)
+                watts += b.get_total_power_w(0)
+            self.stage_blocks.append(group)
 
     def refresh_power(self):
         pairs = self.device_pairs

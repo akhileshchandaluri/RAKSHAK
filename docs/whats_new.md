@@ -24,10 +24,10 @@ Its control rule switched appliances off in proportion to how far frequency had 
 | Who is paused | Order of the list | Lexicographic covering knapsack (HiGHS MILP): customers first, then deferred energy, then comfort slack | SAIFI, IEEE Std 1366; Lu, IEEE TSG 2012; Xu et al., IEEE TAC 2016 |
 | Comfort | None | ETP room-temperature model and EV laxity | Mathieu et al., IEEE TPWRS 2013 |
 | Bad communication | Not modelled | Latency, jitter and packet loss; a **pre-armed hybrid** that triggers locally on RoCoF | Special protection schemes: Anderson & LeReverend 1996 |
-| Fair baseline | None | Decentralised frequency relays | Molina-García et al., IEEE TPWRS 2011 |
+| Fair baselines | None | Decentralised frequency relays and adaptive AUFLS sized from RoCoF | Molina-García et al., IEEE TPWRS 2011; Terzija, IEEE TPWRS 2006 |
 | Calibration | Textbook constants | Governor gain fitted to the Rajasthan (2023) and Khavda (2026) events, leaving one out each time; test error ≤ 0.007 Hz | Grid-India and RPC event reports |
-| Evidence | 600 paired runs of the threshold rule | 1,870 runs over experiments E1–E5 (10 seeds) with paired Wilcoxon tests | |
-| Paper | None | 5-page IEEE conference draft, every number generated from data | `paper/` |
+| Evidence | 600 paired runs of the threshold rule | Nine experiments: 2,556 single-area runs (E1–E5, E8; 10 seeds, paired Wilcoxon tests), an IEEE 39-bus network study (E6), a measured testbed channel (E7) and a scaling test (E9) | ANDES; Oyefeso et al. 2024 |
+| Paper | None | 6-page IEEE conference paper and a 13-page journal version, every number generated from data | `paper/` |
 
 ### 2. Digital twin (the EL showcase)
 
@@ -55,6 +55,19 @@ Its control rule switched appliances off in proportion to how far frequency had 
 
 The ESP32 firmware now holds a pre-armed RoCoF trigger. It is the bench version of the hybrid's local trigger. It is optional and not part of the paper.
 
+## Latest update: tougher tests
+
+These changes answer the weaknesses found in the review of the paper.
+
+- **Adaptive AUFLS baseline (E1, E6):** sizes its steps from the first rate of fall (Terzija 2006). It interrupts 2.7 customers per event instead of 11.1, but still operates in the same 150 runs; NP-MRD interrupts 2.4 times fewer.
+- **Network predictor fixed (E6):** relief in flight is counted until the 1 s measurement window has absorbed it, and when no amount reaches the target NP-MRD asks for the least relief that reaches the best predicted minimum. The first design's over-relief and 51.16 Hz peak are reported.
+- **False trips (E6):** faults, line trips, load spikes and measurement noise. Supervision (trip only below 49.95 Hz, two samples in a row, blocked after over-frequency or a voltage dip) stops the hybrid tripping on faults.
+- **Reclosing (E6):** feeders and paused appliances come back in steps of at most 1 % of load, above 49.90 Hz.
+- **Lossy channel (E2):** NP-MRD now re-sends pause commands until their effect should be visible; a paused appliance ignores repeats. E2 now trips at 40 s, like E7, so arming has finished. The first run, with the trip at 5 s, let AUFLS operate in 3 of 150 hybrid runs by 2–4 mHz; this is disclosed in the papers.
+- **Governor sweep (E8):** the plant's gain from 0.15 to 0.95 with the predictor left at 0.15.
+- **Scale (E9):** 1,000 to 200,000 appliances; above 2,000 the selection sorts homes by flexible power, which is exact for the first objective.
+- **Twin:** the Results page shows the 39-bus table; Explore and Compare offer adaptive AUFLS.
+
 ## The novelty, in three sentences
 
 1. Existing schemes either cut whole feeders (AUFLS) or curtail appliances by a fixed frequency rule. **Rakshak computes the minimum appliance relief from a predicted frequency nadir and picks the fewest consenting customers to supply it**, so AUFLS never operates while far fewer homes are touched.
@@ -71,14 +84,19 @@ They are different timescales, objectives and control problems.
 
 - **Customers interrupted per event:**
   - AUFLS only: 11.1, and it operates 0.56 AUFLS stages on average.
+  - Adaptive AUFLS: 2.7, with the same 0.56 stages.
   - Fixed threshold rule: 12.4.
   - Local relays: 15.1.
   - **NP-MRD: 1.1.**
   - **Hybrid: 1.4.**
-- **NP-MRD against AUFLS:** 10.0 fewer customers per event (95 % CI 8.8–11.1).
-- **With 2 s command delay:**
-  - central NP-MRD lets AUFLS operate and interrupts 24.1 customers;
+- **NP-MRD against AUFLS:** 10.0 fewer customers per event (95 % CI 8.8–11.1); 2.4 times fewer than adaptive AUFLS.
+- **Command delay and loss (E2):**
+  - central NP-MRD is safe up to 0.5 s delay at any loss rate;
+  - at 2 s it lets one AUFLS stage operate and interrupts about 22 customers;
   - the hybrid operated no stage in any tested latency and loss combination.
+- **IEEE 39-bus network (E6):** AUFLS acted in 12 of 18 loss events, NP-MRD and the hybrid in none.
+- **Stronger governors (E8):** no AUFLS at any gain; a much stronger plant makes the controllers pause one or two homes more than needed.
+- **Scale (E9):** 200,000 appliances in 0.30 s, exact minimum number of customers.
 
 ## Demo talk track (about 6 minutes)
 
@@ -87,7 +105,7 @@ They are different timescales, objectives and control problems.
 3. **AUFLS (step 3).** "At 49.4 Hz whole feeders open. Campus buildings turn red, whatever they were running."
 4. **Threshold rule (step 4).** "Phase 2's rule stops AUFLS but pauses far more homes than needed, and overshoots."
 5. **Rakshak (step 5).** The explainer opens. "Half a second after the trip it estimates the shortfall from the rate of fall, predicts the dip, and asks for the minimum relief. Here is the list it chose and why."
-6. **Real networks (step 6).** Split screen. "With 1.5 s delay and 40 % of commands lost, central control is too late on the left. On the right, pre-armed appliances react locally in a quarter of a second."
+6. **Real networks (step 6).** Split screen. "With 1.5 s delay and 40 % of commands lost, central control is too late on the left. On the right, pre-armed appliances react locally within a fraction of a second."
 7. **Evidence (step 7).** Then open Results and Methods if asked.
 
 Keep **Explore** for questions: set "Command delay" to 2 s and compare policies live.
@@ -103,7 +121,7 @@ Keep **Explore** for questions: set "Command delay" to 2 s and compare policies 
 - **"What happens if the network fails?"** That is experiment E2 and Story step 6: the hybrid's local trigger needs no message at event time.
 - **"Isn't this what Tata Power does?"** See "How it differs from Tata Power and AutoGrid" above: different timescale, objective and control problem.
 - **"What are the limits?"**
-  - single-area frequency, with no voltage or power flow;
+  - the main study is single-area; the network check (E6) is one standard test system, the IEEE 39-bus, without distribution feeders;
   - benchmark loads;
   - simulated households;
   - no field trial.

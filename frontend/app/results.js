@@ -1,10 +1,10 @@
 import { barChart, lineChart } from "./svgcharts.js";
 
 const css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
-export const POLICY = { ufls: "AUFLS only", rakshak: "Threshold rule", edge: "Local relays", np_mrd: "Rakshak predictive", hybrid: "Rakshak hybrid" };
+export const POLICY = { ufls: "AUFLS only", adaptive_ufls: "Adaptive AUFLS", rakshak: "Threshold rule", edge: "Local relays", np_mrd: "Rakshak predictive", hybrid: "Rakshak hybrid" };
 
 export function policyColors() {
-  return { ufls: css("--faint"), rakshak: "#c9a26b", edge: css("--protected"), np_mrd: css("--accent"), hybrid: css("--ok") };
+  return { ufls: css("--faint"), adaptive_ufls: "#9b86b8", rakshak: "#c9a26b", edge: css("--protected"), np_mrd: css("--accent"), hybrid: css("--ok") };
 }
 
 export function overall(summary) {
@@ -18,7 +18,30 @@ export function overall(summary) {
   return out;
 }
 
-export function renderResults(host, summary, calibration) {
+function networkTable(net) {
+  if (!net || !net.aufls) return "";
+  const rows = [["aufls", "AUFLS only"], ["adaptive_ufls", "Adaptive AUFLS"], ["np_mrd_first_published", "Rakshak predictive, first design"],
+    ["np_mrd_trajectory", "Rakshak predictive"], ["hybrid_unsupervised", "Rakshak hybrid, no trip checks"], ["hybrid_trajectory", "Rakshak hybrid"]];
+  const variant = { aufls: "aufls", adaptive_ufls: "adaptive_ufls", np_mrd_trajectory: "np_mrd", hybrid_unsupervised: "hybrid_unsupervised", hybrid_trajectory: "hybrid" };
+  const ft = net.false_trips || {};
+  const falseActs = (v) => {
+    const groups = Object.entries(ft).filter(([k]) => k.split("_").slice(1).join("_") === v).map(([, g]) => g);
+    if (!groups.length) return "—";
+    const acted = groups.reduce((s, g) => s + Math.max(g.runs_with_appliance_trips, g.runs_with_central_relief, g.runs_with_aufls), 0);
+    return `${acted} of ${groups.reduce((s, g) => s + g.runs, 0)}`;
+  };
+  const body = rows.filter(([k]) => net[k]).map(([k, label]) => { const g = net[k];
+    return `<tr><td>${label}</td><td>${g.runs_with_aufls} of ${g.runs}</td><td>${g.min_bus_nadir.toFixed(3)}</td><td>${g.runs_peak_above_50_05}</td>
+      <td>${g.relief_over_oracle == null ? "—" : g.relief_over_oracle.toFixed(2) + "×"}</td><td>${variant[k] ? falseActs(variant[k]) : "—"}</td></tr>`; }).join("");
+  const rec = net.recovery || {};
+  const retrips = Object.values(rec).reduce((s, g) => s + g.aufls_after_reclosing, 0);
+  const recMin = Object.values(rec).length ? Math.min(...Object.values(rec).map((g) => g.min_hz_during_reclosing)).toFixed(2) : "—";
+  return `<div class="box wide"><h2>Standard 39-bus grid (ANDES)</h2><div class="sub">IEEE 39-bus system with full machine dynamics, 18 generation losses per method; plus faults, line trips, load spikes and noise that are not losses</div>
+    <div style="overflow-x:auto"><table class="data"><thead><tr><th>Method</th><th>Losses with AUFLS</th><th>Lowest bus (Hz)</th><th>Above 50.05 Hz</th><th>Relief vs ideal</th><th>Acted on a non-loss disturbance</th></tr></thead><tbody>${body}</tbody></table></div>
+    <p class="muted">Recovery with secondary control and staged reclosing: ${retrips} AUFLS re-trips; frequency stayed above ${recMin} Hz while feeders and appliances returned.</p></div>`;
+}
+
+export function renderResults(host, summary, calibration, network) {
   if (!summary) { host.innerHTML = `<div class="wrap"><h1>Results</h1><p class="lede">Experiment results are not available yet. Run <code>python -B benchmarks/paper_experiments.py</code>.</p></div>`; return; }
   const o = overall(summary);
   const colors = policyColors();
@@ -42,6 +65,7 @@ export function renderResults(host, summary, calibration) {
       <div class="box"><h2>Slow and lossy networks</h2><div class="sub">AUFLS stages operated vs command delay, 40 % packet loss</div><div class="chart" id="r-comm"></div></div>
       <div class="box"><h2>Safety margin trade-off</h2><div class="sub">Rakshak predictive: margin above 49.40 Hz</div><div class="chart" id="r-margin"></div></div>
       <div class="box wide"><h2>Paired differences</h2><div class="sub">Challenger minus baseline over identical events · 95 % interval · Wilcoxon signed-rank p</div><div id="r-paired"></div></div>
+      ${networkTable(network)}
       <div class="box wide"><h2>Calibration to Indian events</h2><div class="sub">Fit the governor gain on one event, test on the other</div><div id="r-cal"></div></div>
     </div>
     <p class="muted" style="margin-top:18px">Paired Rakshak − AUFLS difference in customers affected: ${pairedNp.mean_difference.toFixed(1)}

@@ -35,9 +35,9 @@ How far it falls depends on three things. The first is **inertia**: the heavy sp
 
 If frequency falls too far, generators can be damaged and trip on their own protection, and a small problem turns into a blackout. To stop this, every Indian region uses **automatic under-frequency load shedding (AUFLS)**. Relays in the substations watch frequency, and when it reaches a set value they switch off pre-assigned distribution feeders. There are four stages, set at 49.4, 49.2, 49.0 and 48.8 Hz since 2018 [@npc2018], and each one switches off a fixed share of demand: 5, 6, 7 and 7 % [@nerpc2026].
 
-A feeder is a whole street or colony. When its relay opens, everybody on it loses supply at once: the house with three air conditioners running, the family with one fan, the small clinic and the water pump. The amount of load actually removed is also a matter of chance, because it depends on how loaded those feeders happen to be. After the Khavda event, the enquiry found that stage 1 in the Western Region removed about 1,476 MW against a planned 3,640 MW [@khavda2026]. And because each stage removes a large block, it often removes more than the event needed, so frequency overshoots above 50 Hz afterwards.
+A feeder is a whole street or colony. When its relay opens, everybody on it loses supply at once: the house with three air conditioners running, the family with one fan, the small clinic and the water pump. The amount of load actually removed is also a matter of chance, because it depends on how loaded those feeders happen to be. After the Khavda event, according to a published summary [@khavda2026] of the enquiry committee's report [@wrpc2026], stage 1 in the Western Region removed about 1,476 MW against a planned 3,640 MW. And because each stage removes a large block, it often removes more than the event needed, so frequency overshoots above 50 Hz afterwards.
 
-This is no longer rare. On 15 May 2023 about 7,120 MW of renewable generation tripped in Rajasthan and frequency fell to about 49.4 Hz [@gridindia_frc; @nerpc2023]. On 13 May 2026 a disturbance near Khavda took out 8,963 MW and frequency fell from 49.95 to 49.39 Hz [@khavda2026]. Both times, stage 1 operated. In Great Britain, a similar event on 9 August 2019 disconnected about 1.1 million customers [@eso2019].
+This is no longer rare. On 15 May 2023 about 7,120 MW of renewable generation tripped in Rajasthan and frequency fell to about 49.4 Hz [@gridindia_frc; @nerpc2023]. On 13 May 2026 a disturbance near Khavda took out 8,963 MW and frequency fell from 49.95 to 49.39 Hz [@khavda2026; @wrpc2026]. Both times, stage 1 operated. In Great Britain, a similar event on 9 August 2019 disconnected about 1.1 million customers [@eso2019].
 
 ## 1.4 What Rakshak does instead
 
@@ -150,7 +150,7 @@ The work followed five stages, shown in [[fig:workflow]]. We first collected the
 
 [[fig:arch]] shows how Rakshak sits around the power system. The upper lane works before any event: every 60 s, the pre-armed mode asks "if we lost 1 % of our generation, which appliances would we need? If we lost 2 %?" and so on up to 30 %, and sends each chosen appliance its switch-off setting. The lower lane works during an event: the predictive controller reads frequency 20 times a second, estimates the shortfall, predicts the coming dip, finds the least relief and chooses the appliances, and sends pause and restore commands through a network that may be slow or lose messages. The AUFLS relays stay underneath as the safety net.
 
-![FIG:arch| How Rakshak works. The predictive controller (blue) decides every 0.5 s during an event; the pre-armed mode (orange) prepares appliances in advance so that they switch off within 0.25 s on their own. AUFLS stays in place as the safety net.](img/arch.png){width=6.9in}
+![FIG:arch| How Rakshak works. The predictive controller (blue) decides every 0.5 s during an event; the pre-armed mode (orange) prepares appliances in advance so that they switch off on their own within a fraction of a second. AUFLS stays in place as the safety net.](img/arch.png){width=6.9in}
 
 ## 4.3 Steps followed
 
@@ -159,6 +159,6 @@ The work followed five stages, shown in [[fig:workflow]]. We first collected the
 3. Tuned the model's governor strength to the two events, checking each fit on the event it had not seen.
 4. Built the 500-building test neighbourhood and the appliance models (restart wait, start-up surge, room and tank temperature).
 5. Built the predictive controller and the pre-armed mode, and kept our first-phase threshold rule and a self-tripping scheme as baselines.
-6. Ran 1,870 simulated events on the test neighbourhood (Tests 1 to 5), 108 runs on the 39-bus grid in the ANDES simulator (Test 6) and 140 runs with the testbed's slow network (Test 7).
+6. Ran 2,556 simulated events on the test neighbourhood (Tests 1 to 5 and 8), \NetAllRuns{} runs on the 39-bus grid in the ANDES simulator (Test 6), 140 runs with the testbed's slow network (Test 7) and a timing test with up to \ScalMaxN{} appliances (Test 9).
 7. Built the RVCE campus twin: building outlines, equipment lists from the NAAC report and datasheets, a check against the April 2024 electricity bill, and a browser front end.
 8. Wrote automated tests and checking scripts, then produced every figure and number in the paper and in this report directly from the result files.

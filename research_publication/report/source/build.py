@@ -16,7 +16,7 @@ PAGES = json.loads((HERE / "pages.json").read_text()) if (HERE / "pages.json").e
 # ---------------------------------------------------------------- macros
 macros = {}
 for m in re.finditer(r"\\newcommand\{\\([A-Za-z]+)\}\{(.*)\}\s*$", (REPO / "paper/results.tex").read_text(), re.M):
-    v = m.group(2)
+    v = m.group(2).replace("{,}", ",")
     v = re.sub(r"\\times10\^\{(-?\d+)\}", lambda k: " × 10^" + k.group(1) + "^", v)
     if re.fullmatch(r"\d{4,}", v):
         v = f"{int(v):,}"

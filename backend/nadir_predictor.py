@@ -208,6 +208,7 @@ class SFRObserver:
         self.t = None
         self.x = 0.0
         self.p_net_history = []
+        self.window_s = 1.0      # averaging window of the deficit estimate
         self.hold = False
 
     def _command(self, deviation):
@@ -239,7 +240,7 @@ class SFRObserver:
         p_net = float(self._pm(dev, self.y)) - self.cfg.D * dev - 2 * self.H * rocof / self.f0
         if not self.hold:
             self.p_net_history.append((now, p_net))
-        self.p_net_history = [(t, p) for t, p in self.p_net_history if t >= now - 1.0] or self.p_net_history[-1:]
+        self.p_net_history = [(t, p) for t, p in self.p_net_history if t >= now - self.window_s] or self.p_net_history[-1:]
         self.hold = False
         return self.deficit()
 

@@ -6,18 +6,24 @@ When a large generator trips, AUFLS opens whole feeders and interrupts everyone 
 
 ## Results at a glance
 
-All numbers come from `benchmarks/results/paper/summary.json`. The main comparison is 1,350 paired runs (10 seeds) with the governor gain calibrated to Indian events.
+All numbers come from `benchmarks/results/paper/summary.json`. The main comparison is 1,620 paired runs (six methods, 27 events, 10 seeds) with the governor gain calibrated to Indian events.
 
 | Policy | Customers interrupted per event | AUFLS stages | Critical energy not served (Wh) |
 |---|---|---|---|
 | AUFLS only | 11.1 | 0.56 | 1.73 |
+| Adaptive AUFLS (sized from RoCoF) | 2.7 | 0.56 | 3.38 |
 | Original heuristic | 12.4 | 0 | 0 |
 | Edge relays | 15.1 | 0 | 0 |
 | **NP-MRD** | **1.1** | **0** | **0** |
 | **Hybrid (pre-armed)** | **1.4** | **0** | **0** |
 
 - **NP-MRD against AUFLS only:** 10.0 fewer customers interrupted per event (95 % CI 8.8–11.1, Wilcoxon p ≈ 4 × 10⁻²⁸).
-- **Communication:** with 2 s command latency, central NP-MRD operates one AUFLS stage. The pre-armed hybrid operated none in any tested latency and loss combination.
+- **NP-MRD against adaptive AUFLS:** 2.4 times fewer customers (1.5 fewer per event, 95 % CI 1.3–1.8, p ≈ 7 × 10⁻²⁷).
+- **Communication (E2):** central NP-MRD kept AUFLS from operating up to 0.5 s latency at any loss rate; at 2 s it always operated one stage. The pre-armed hybrid operated none in any tested latency and loss combination.
+- **IEEE 39-bus network (E6):** in ANDES with ten governed machines, AUFLS operated in 12 of 18 loss events and NP-MRD and the hybrid in none. Over 24 faults, line trips and load spikes NP-MRD never acted; the supervised hybrid tripped a few appliances only under the brief load spikes.
+- **Measured channel (E7):** with the ~18 s delays measured on a physical testbed, central commands arrive too late and NP-MRD is no better than AUFLS; the pre-armed hybrid avoided AUFLS in every run.
+- **Stronger governors (E8):** NP-MRD and the hybrid kept AUFLS from operating at every governor gain from 0.15 to 0.95; when the plant is much stronger than predicted they pause one or two homes that were not needed.
+- **Scale (E9):** selection for 200,000 appliances takes 0.30 s on one core and finds the exact minimum number of customers.
 - **Calibration:** the governor gain is fitted to the Rajasthan (2023) and Khavda (2026) events, leaving one event out each time. The test-event nadir error is at most 0.007 Hz; the textbook value is off by 0.32–0.43 Hz.
 - **Trade-offs reported:** with textbook governor response at 18 % loss, NP-MRD defers more energy than the heuristic. With a 30 % underestimate of inertia, AUFLS operated in 2 of 10 seeds.
 
@@ -125,14 +131,17 @@ The OSM outline covers the whole RV educational campus (about 49 acres, includin
 | `backend/thermal.py` | ETP thermal states and EV laxity |
 | `backend/campus.py`, `tools/build_campus.py`, `data/rvce/` | Campus model |
 | `backend/calibration.py` | Leave-one-event-out calibration |
-| `benchmarks/paper_experiments.py` | Experiments E1–E5 |
+| `benchmarks/paper_experiments.py` | Experiments E1–E5 and E8 |
+| `benchmarks/network_validation.py` | E6: IEEE 39-bus system in ANDES, including faults, line trips and reclosing |
+| `benchmarks/hil_channel.py` | E7: channels measured on a physical testbed |
+| `benchmarks/scalability.py` | E9: selection and arming time up to 200,000 appliances |
 | `paper/` | IEEE conference draft, figures, generated results |
 | `frontend/index.html`, `frontend/app/` | Twin application |
 | `firmware/` | Optional ESP32 bench prototype (not part of the paper) |
 
 ## Limitations
 
-- **Model scope:** single-area frequency, with no voltage or power-flow constraints.
+- **Model scope:** the main study is single-area; the network check (E6) uses one test system, the IEEE 39-bus, with aggregated load buses and no distribution feeders.
 - **Calibration:** only two field events, both arrested by AUFLS.
 - **Simplified inputs:** communication is an abstraction, and campus loads are benchmark estimates.
 - **No field trial.** Results describe the model, not RVCE or a utility network.

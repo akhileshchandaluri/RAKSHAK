@@ -20,7 +20,7 @@ The tuned strength is \CalibratedGain{}, against the textbook 0.95. In plain wor
 
 ## 5.3 The test neighbourhood, its appliances and consent
 
-The test neighbourhood has 500 buildings (`fleet_simulator.py`): 466 houses, 25 apartment blocks, 6 clinics, a shop, a vaccine cold store and a water pumping station. Their feeders are grouped into the four AUFLS stages, and the clinics, the cold store and the pumping station are on feeders that are never shed. Which homes own which appliances is drawn at random from a seed number, and every control method is tested on exactly the same homes for each seed, so the comparison is fair. [[tab:ownership]] lists the ownership assumptions and [[tab:appliances]] the appliance details.
+The test neighbourhood has 500 buildings (`fleet_simulator.py`): 466 houses, 25 apartment blocks, 6 clinics, a shop, a vaccine cold store and a water pumping station. Their feeders are grouped into the four AUFLS stages, and the clinics, the cold store and the pumping station are on feeders that are never shed. Which homes own which appliances is drawn at random from a seed number, and every control method is tested on exactly the same homes for each seed, so the comparison is fair. [[tab:ownership]] lists the ownership assumptions and [[tab:appliances]] the appliance details. These shares describe a well-off city neighbourhood, not India as a whole. A 2024 survey of 4,321 households by the Bureau of Energy Efficiency and CLASP found air conditioners in 53 % of upper-class homes, but in 17 % of city homes and 13 % of all homes, and water heaters in 7 % of city homes [@clasp2026]. When only a quarter of homes take part, the air conditioners that can be paused (in 14 % of homes) are close to the city average. The share of EV chargers and the longest pause for each appliance are our own assumptions about what owners would agree to.
 
 : TAB:ownership| Ownership and use of flexible appliances in the test neighbourhood
 
@@ -46,7 +46,7 @@ Only appliances in buildings whose owners have signed up and agreed can be pause
 
 The predictive controller (`policies/np_mrd.py`) runs every half second during an event. It has four steps.
 
-**Step 1: estimate the shortfall.** From how fast frequency is falling and from the grid's inertia, the controller works backwards to estimate how many megawatts are missing [@terzija2006]. It reads frequency 20 times a second, a rate that the IEEE standard for grid measurement units allows [@c37118], and averages over the last second. An event is detected when frequency falls 20 mHz below its earlier value or starts falling faster than 0.05 Hz per second.
+**Step 1: estimate the shortfall.** From how fast frequency is falling and from the grid's inertia, the controller works backwards to estimate how many megawatts are missing [@terzija2006]. It reads frequency 20 times a second, a rate that the IEEE standard for grid measurement units allows [@c37118], and averages over the last second. An event is detected when frequency falls 20 mHz below its earlier value or starts falling faster than 0.05 Hz per second. Relief that has already been ordered is remembered until the one-second average has fully caught up with it, so the controller never asks for the same relief twice. (Our first version forgot it as soon as it was delivered, which made it ask twice; Section 7.5 shows what that did.)
 
 **Step 2: predict the dip and find the least relief.** The controller runs its grid model 20 seconds into the future for different amounts of relief, and finds the smallest amount that keeps the predicted frequency at or above 49.45 Hz. That target is the stage 1 setting of 49.4 Hz plus a safety margin of 0.05 Hz. [[fig:predict]] shows why the smallest amount matters: with no relief the relays act; with the minimum, frequency settles just above the target; with twice the minimum, frequency stays well clear but twice as many appliances are paused.
 
@@ -68,25 +68,30 @@ The predictive controller cannot act faster than its half-second cycle plus the 
 
 ![FIG:ladder| The what-if list for an inertia of 3 s. (a) Relief armed for each size of loss; each step adds to the one before. (b) The trip setting given to each step. Shaded: losses that no relief starting after 0.25 s can contain.](img/ladder.png){width=6.5in}
 
-**Tripping on the spot.** The arming messages are re-sent every second, so a lost message is replaced a second later. Each appliance measures frequency itself, works out how fast it is falling over 0.2 s, and switches off within 0.25 s of the event if the fall is steep enough. No command has to arrive. The predictive controller then carries on as usual: it adds relief if more is needed and gives back what turns out not to be needed.
+**Tripping on the spot.** The arming messages are re-sent every second, so a lost message is replaced a second later. Each appliance measures frequency itself, works out how fast it is falling over 0.2 s, and switches off if the fall is steep enough. No command has to arrive. The predictive controller then carries on as usual: it adds relief if more is needed and gives back what turns out not to be needed.
+
+**Not fooled by other disturbances.** A short circuit on a line also makes frequency swing for a moment, and so does a noisy measurement. To avoid switching off appliances for those, each appliance checks three more things before it trips, as RoCoF relays do: its own frequency must be at or below 49.95 Hz, the steep fall must be seen on two readings in a row, and it must not have seen frequency above 50.05 Hz or, where it measures voltage, a voltage below 0.8 of normal in the last 5 s. Those last two are the signs of a short circuit and its clearing. Because these checks delay the trip a little, the what-if list is worked out for that delay.
 
 ## 5.6 What we compared against
 
-Every method keeps AUFLS underneath as the safety net. Besides Rakshak's two methods, we tested three baselines:
+Besides Rakshak's two methods, we tested four baselines:
 
 - **AUFLS only**: today's practice.
+- **Adaptive AUFLS** (`policies/adaptive_ufls.py`): the same relays, but when an event starts, the size of the loss is estimated from how fast frequency falls in the first 0.3 s, and each of the four stages is set to shed a quarter of it [@terzija2006]. This is the best-known improvement to AUFLS, and it still switches off whole feeders.
 - **Simple threshold rule**: our own controller from the first phase of this EL project (`policies/heuristic.py`), kept unchanged. It starts pausing appliances when frequency reaches 49.6 Hz, or when it falls faster than 0.5 Hz per second, and pauses more the further frequency falls.
 - **Self-tripping appliances (edge relays)** (`policies/edge.py`): every appliance switches itself off at its own random setting between 49.45 and 49.80 Hz, the classic decentralised idea [@molina2011; @short2007].
 
+All the appliance methods keep ordinary AUFLS underneath as the safety net.
+
 ## 5.7 The communication network
 
-Commands from the central controller pass through a simulated network (`policies/comms.py`) that can delay them and lose some of them. A lost command is not repeated; the controller simply plans again on its next cycle. Each appliance measures frequency with a small error of up to ±15 mHz, as a real device would.
+Commands from the central controller pass through a simulated network (`policies/comms.py`) that can delay them and lose some of them. The network gives no confirmation that a command arrived, so while the controller is still waiting for a pause to show in its measurements, it sends the same pause again every half second. An appliance that is already paused ignores the repeat, so repeating is harmless. Each appliance measures frequency with a small error of up to ±15 mHz, as a real device would.
 
-Each pause command carries the time it was sent, and an appliance ignores any pause command more than 5 s old. We added this rule after a mistake. In an early test with delays of 13 to 23 s, the late commands arrived in bursts after the dip was over and paused many appliances that were no longer needed. A command worked out from old readings is worse than no command at all. Restore and arming messages never expire. For Test 7 we used the slow network of the air-conditioner testbed [@oyefeso2024]: delays between about 12.8 and 23.2 s, with 5 to 10 % of messages lost.
+Each pause command carries the time it was sent, and an appliance ignores any pause command more than 5 s old. We added this rule after a mistake. In an early test with delays of 13 to 23 s, the late commands arrived in bursts after the dip was over and paused many appliances that were no longer needed. A command worked out from old readings is worse than no command at all. A late command to switch an appliance back on is just as risky: if it arrives while frequency is still recovering, the returning load can cause a second dip. So a restore command more than 5 s old is obeyed only if the appliance itself measures at least 49.90 Hz; otherwise it waits. Arming messages never expire. For Test 7 we used the slow network of the air-conditioner testbed [@oyefeso2024]: delays between about 12.8 and 23.2 s, with 5 to 10 % of messages lost.
 
 ## 5.8 Testing on a standard grid model
 
-In Tests 1 to 5, the simulated grid and the controller's prediction use the same kind of model, and every building sees the same frequency. That makes life easy for the controller. To be fair, Test 6 (`benchmarks/network_validation.py`) uses the IEEE 39-bus New England test system [@athay1979] in ANDES, an open-source power-system simulator [@cui2021]. It has ten detailed generators with their own governors and voltage controls, and every load point has its own frequency and its own AUFLS relays. The controller's model was tuned on other disturbance locations than the one being tested, so it never saw the answer in advance. For comparison we also worked out an ideal benchmark: the least relief, applied evenly 0.25 s after the event, that just avoids AUFLS. No real controller can do better than this.
+In Tests 1 to 5, the simulated grid and the controller's prediction use the same kind of model, and every building sees the same frequency. That makes life easy for the controller. To be fair, Test 6 (`benchmarks/network_validation.py`) uses the IEEE 39-bus New England test system [@athay1979] in ANDES, an open-source power-system simulator [@cui2021]. It has ten detailed generators with their own governors and voltage controls, and every load point has its own frequency and its own AUFLS relays. The central controller reads frequency at the ten power stations through grid measurement units and combines them, weighted by each machine's inertia; the appliances use the frequency at their own load point. The controller's model was tuned on other disturbance locations than the one being tested, so it never saw the answer in advance. Besides the 18 losses, Test 6 also applies disturbances that are not losses (a short circuit, a line trip, a short load spike and measurement noise) to check that nothing trips by mistake, and follows the grid for 90 s after the loss, with the power stations' automatic control and feeders switched back on in small steps, to check that recovery is safe. For comparison we also worked out an ideal benchmark: the least relief, applied evenly 0.25 s after the event, that just avoids AUFLS. No real controller can do better than this.
 
 ## 5.9 The digital twin of the RVCE campus
 
@@ -125,7 +130,7 @@ The simulator drives a 3D digital twin of the RVCE campus in Bengaluru, which op
 
 ![FIG:software| Software structure of Rakshak. The blue and orange boxes are the controllers developed in this project. The test scripts write result files that feed both the Results view of the twin and the graphs in the paper and this report.](img/software.png){width=6.9in}
 
-Three scripts produce all the results: `paper_experiments.py` runs Tests 1 to 5, `network_validation.py` runs Test 6 in ANDES, and `hil_channel.py` runs Test 7. Each writes its results to files, and `paper/figures.py` turns those files into every graph and every number in the paper and in this report, so no number is typed in by hand.
+Four scripts produce all the results: `paper_experiments.py` runs Tests 1 to 5 and 8, `network_validation.py` runs Test 6 in ANDES, `hil_channel.py` runs Test 7 and `scalability.py` runs Test 9. Each writes its results to files, and `paper/figures.py` turns those files into every graph and every number in the paper and in this report, so no number is typed in by hand.
 
 # 6. Tools and Techniques Used
 
@@ -138,7 +143,7 @@ Rakshak is a software project. All experiments ran on ordinary computers, and no
 | Sl. No. | Component | Specification | Purpose |
 |:-----:|:----------------|:-----------------|:----------------|
 | 1 | Development computer | 4-core x86-64 CPU, 8 GB RAM or more | Development and simulation |
-| 2 | Simulation server | 4 cores, parallel workers | 1,870 test runs, ANDES runs |
+| 2 | Simulation server | 4 cores, parallel workers | 2,556 test runs, \NetAllRuns{} ANDES runs |
 | 3 | Browser device | Any laptop with WebGL 2 | Running the digital twin |
 | 4 | Network | Internet connection | Photorealistic 3D view (optional) |
 | 5 | Frequency-sensing smart plug (future) | Wi-Fi or Zigbee, measures frequency | Field trial of the pre-armed mode |
@@ -174,7 +179,7 @@ All the software in [[tab:software]] is free or open source, so anyone can run t
 4. **Optimisation.** Choosing appliances so that the fewest homes are touched, solved with HiGHS.
 5. **Protection-scheme design.** Actions worked out in advance and triggered locally.
 6. **Fair statistical comparison.** Every method tested on the same homes, with 95 % confidence intervals and a signed-rank test.
-7. **Detailed grid simulation.** The IEEE 39-bus system in ANDES.
+7. **Detailed grid simulation.** The IEEE 39-bus system in ANDES, including short circuits, line trips and recovery.
 8. **Digital-twin building.** Open map data, documented equipment lists, a check against the bill and a 3D web front end.
 9. **Explainable decisions.** A record of every pause, shown in the twin.
 10. **Reproducible results.** Every graph and number produced from result files by script.

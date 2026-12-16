@@ -89,7 +89,7 @@ export const SCENES = [
       <p>Real smart-home links are slow and lossy. Here every command takes about 1.5 s to arrive and <strong>40 % are lost</strong>.</p>
       <p><strong>Left:</strong> central control alone reacts too late: frequency reaches 49.4 Hz, AUFLS trips and the whole RVCE feeder loses the grid.
       <strong>Right:</strong> Rakshak's hybrid sends each appliance, in advance, the rate of fall it should react to.
-      They switch off locally within 0.25 s, with no message needed, and the central predictor refines afterwards.</p>`,
+      They switch off locally within a fraction of a second, with no message needed, and the central predictor refines afterwards.</p>`,
   },
   {
     id: "results", step: "Evidence",
