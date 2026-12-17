@@ -334,10 +334,10 @@ SDG 11 asks for cities whose basic services keep working through shocks. A feede
 
 ## Part I. What we produced
 
-1. **A research paper** in IEEE journal format (11 pages, 6 tables, 11 figures, 47 references), and a **6-page conference version** of the same work.
-2. **This EL report** (40 pages) on the RVCE template.
+1. **A research paper** in IEEE journal format (13 pages, 8 tables, 13 figures, 49 references), and a **6-page conference version** of the same work.
+2. **This EL report** (44 pages) on the RVCE template.
 3. **An A2 poster.**
-4. **Open-source software:** the simulator, all controllers, the experiment scripts that generate every number and figure, and the campus digital twin. It has 47 automated test functions, a per-building audit of every scenario, and validation against the bill and the two Indian events.
+4. **Open-source software:** the simulator, all controllers, the experiment scripts that generate every number and figure, and the campus digital twin. It has 50 automated tests, a per-building audit of every scenario, and validation against the bill and the two Indian events.
 
 ---
 
@@ -402,7 +402,7 @@ Yes, within the model. The comparisons are paired on seed. Against AUFLS, the 95
 Only homes that opt in are eligible. Medical devices, vaccine fridges and lighting are excluded. Each appliance class has a maximum pause: 4 minutes for air conditioners, 5 for water heaters, 10 for EV chargers. The twin shows every pause and its reason.
 
 **Q15. How long does the optimisation take?**
-The instances in our study are small (a few hundred appliances), and HiGHS solves problems of that size routinely. We have not benchmarked it at city scale; for a large city the planner would run per area or per aggregator.
+We measured it (E9). On one processor core, choosing appliances takes 0.11 s for 1,000 appliances and 0.30 s for 200,000, and still finds the exact fewest customers. Above 2,000 appliances we sort homes by flexible power instead of running the exact solver, which ran out of time at 10,000. Planning the pre-armed ladder takes at most 4.4 s and runs between events.
 
 **Q16. Does pausing many air conditioners cause a problem when they all come back?**
 Yes, if done carelessly. Rakshak restores in order of comfort urgency, and only while the predicted dip, including the restart surge, stays safely above the target. Air conditioners also have a 3-minute restart lockout, which we model.
