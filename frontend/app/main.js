@@ -163,7 +163,7 @@ function placeLabels() {
 /** Rectangles (stage coordinates) of visible panels and overlays that labels must not sit under. */
 function overlayRects() {
   const stage = $("stage").getBoundingClientRect();
-  return ["panel-story", "panel-compare", "panel-explore", "building-card", "explainer", "power-sum", "grid-alert", "view-tools"]
+  return ["panel-story", "panel-compare", "panel-explore", "panel-tab", "building-card", "explainer", "power-sum", "grid-alert", "view-tools"]
     .map((id) => $(id)).filter((el) => el && !el.hidden && el.offsetParent)
     .map((el) => { const r = el.getBoundingClientRect(); return { x0: r.left - stage.left - 6, x1: r.right - stage.left + 6, y0: r.top - stage.top - 6, y1: r.bottom - stage.top + 6 }; });
 }
@@ -171,6 +171,7 @@ function overlayRects() {
 /** Centre the campus power bar and the grid alert in the free space between the left panel and
  *  the right-hand card or explainer, so neither slides under them. */
 function layoutOverlays() {
+  placePanelTab();
   const sum = $("power-sum"), alert = $("grid-alert"), tools = $("view-tools");
   if (innerWidth <= 900) { for (const el of [sum, alert, tools]) { el.style.left = el.style.maxWidth = ""; } return; }
   const stage = $("stage").getBoundingClientRect();
@@ -193,6 +194,33 @@ function layoutOverlays() {
   tools.style.left = `${left}px`;
   tools.style.maxWidth = `${Math.max(240, stage.width - left - credits - 28)}px`;
 }
+
+/** Keep the hide/show tab on the edge of the open left panel: on its right edge on wide screens,
+ *  on its top edge on phones (where the panel sits at the bottom). When hidden, it waits at the edge. */
+function placePanelTab() {
+  const tab = $("panel-tab");
+  const panel = ["panel-story", "panel-compare", "panel-explore"].map((id) => $(id)).find((el) => !el.hidden);
+  tab.hidden = !panel;
+  if (!panel) return;
+  const collapsed = $("stage").classList.contains("panels-hidden"), bottom = innerWidth <= 900;
+  const label = collapsed ? "Show panel" : "Hide panel";
+  tab.classList.toggle("bottom", bottom);
+  tab.setAttribute("aria-expanded", String(!collapsed));
+  tab.setAttribute("aria-controls", panel.id);
+  tab.setAttribute("aria-label", label);
+  tab.title = label;
+  const stage = $("stage").getBoundingClientRect(), r = panel.getBoundingClientRect();
+  if (bottom) {
+    tab.style.left = "20px";
+    tab.style.top = `${(collapsed ? stage.height : r.top - stage.top + 1) - tab.offsetHeight}px`;
+  } else {
+    tab.style.left = collapsed ? "0px" : `${r.right - stage.left - 1}px`;
+    tab.style.top = collapsed ? "16px" : `${r.top - stage.top + 18}px`;
+  }
+}
+$("panel-tab").addEventListener("click", () => { $("stage").classList.toggle("panels-hidden"); layoutOverlays(); });
+const panelObserver = new ResizeObserver(() => placePanelTab());
+for (const id of ["panel-story", "panel-compare", "panel-explore"]) panelObserver.observe($(id));
 
 // Re-centre the banner and power bar whenever the building card or the decision explainer opens or
 // closes, so neither is ever drawn underneath them (including while the replay is paused).
@@ -620,6 +648,7 @@ async function route() {
   $("page-results").hidden = S.mode !== "results";
   $("page-methods").hidden = S.mode !== "methods";
   for (const p of ["story", "compare", "explore"]) $("panel-" + p).hidden = S.mode !== p;
+  $("stage").classList.remove("panels-hidden");   // each view opens with its panel showing
   $("explainer").hidden = true;
   layoutOverlays();
   player.pause();

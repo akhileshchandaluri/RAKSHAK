@@ -92,6 +92,18 @@ h1, h2, h3 { margin: 0; letter-spacing: -.01em; }
 .panel, .card, .drawer { position: absolute; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); z-index: 5; }
 .panel { top: 16px; left: 16px; width: 380px; max-height: calc(100% - 32px); overflow: auto; padding: 22px; }
 
+/* Hide / show tab on the edge of the left panel (placed by placePanelTab in main.js) */
+.panel-tab { position: absolute; z-index: 6; width: 22px; height: 52px; padding: 0; display: grid; place-items: center; cursor: pointer;
+  background: var(--surface); color: var(--muted); border: 1px solid var(--line); border-left: 0; border-radius: 0 8px 8px 0; box-shadow: var(--shadow); }
+.panel-tab:hover { color: var(--text); }
+.panel-tab:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.panel-tab svg { width: 14px; height: 14px; transition: transform .2s; }
+.panel-tab[aria-expanded="false"] svg { transform: rotate(180deg); }
+.panel-tab.bottom { width: 52px; height: 22px; border: 1px solid var(--line); border-bottom: 0; border-radius: 8px 8px 0 0; }
+.panel-tab.bottom svg { transform: rotate(-90deg); }
+.panel-tab.bottom[aria-expanded="false"] svg { transform: rotate(90deg); }
+.stage.panels-hidden .panel.story, .stage.panels-hidden .panel.compare, .stage.panels-hidden .panel.explore { display: none; }
+
 /* Story */
 .story-step { color: var(--accent); font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; margin-bottom: 8px; }
 .story h1 { font-size: 22px; line-height: 1.25; margin-bottom: 10px; }
