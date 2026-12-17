@@ -103,11 +103,16 @@ def replay_presets():
 
 
 @app.get("/api/replay")
-def replay(preset: str):
-    from replay import PRESETS, get_replay
+def replay(preset: str, loss: float | None = None):
+    """A preset replay; `loss` picks another Compare event size (fraction of supply lost)."""
+    from replay import PRESETS, get_replay, preset_fields
     if preset not in PRESETS:
         raise HTTPException(404, "Unknown preset")
-    return get_replay(PRESETS[preset], inventory_store.snapshot())
+    try:
+        fields = preset_fields(preset, loss)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    return get_replay(fields, inventory_store.snapshot())
 
 
 @app.post("/api/replay")

@@ -51,7 +51,7 @@ python run_sim.py
 Then open http://127.0.0.1:8000. The app has five views:
 
 - **Story:** a seven-step guided demonstration: the twin, a generator trip, AUFLS cutting feeders, the fixed-threshold rule, Rakshak's predictive relief, the pre-armed hybrid under bad communication, and the evidence.
-- **Compare:** two policies replayed side by side on the same event, with a frequency chart and outcome table.
+- **Compare:** two policies replayed side by side on the same event (the 5 % story trip or a large 15 % trip), with a frequency chart and outcome table. Choosing "No protection" switches to the 15 % trip, where it blacks out; in the 5 % trip it rides through at 49.09 Hz with nothing switched off.
 - **Explore:** run your own scenario (policy, event size, inertia, participation, latency, packet loss).
 - **Results:** the paper's experiments and calibration.
 - **Methods:** every model's source and assumptions.

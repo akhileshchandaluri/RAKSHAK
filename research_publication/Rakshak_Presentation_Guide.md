@@ -467,22 +467,42 @@ Press **Next** to move on. Each scene loads its replay, flies the camera, and pl
 
 ### 8.3 Compare view
 
-Pick any two presets (Left, Right). Both play in lock-step on a split screen, with:
-- a table of customers affected, buildings off grid now, AUFLS stages and lowest frequency (the better value is highlighted);
-- a frequency chart over 0–90 s with the 49.4 Hz line.
+Pick any two presets (Left, Right) and an **Event**: the 5 % story event or a large 15 % trip. Both sides play in lock-step on a split screen, with:
+- a label over each half showing the policy and that side's frequency right now (or "Blackout");
+- a table of customers affected, buildings off grid now, AUFLS stages, lowest frequency and highest frequency (the better value is highlighted; overshoot only counts above 50.05 Hz);
+- a frequency chart over 0–90 s with the 49.4 Hz line (a side that collapses ends its line at the 47.5 Hz blackout line);
+- a note under the pickers when the event is large or "No protection" is chosen.
 
-The default is **AUFLS only vs Rakshak hybrid**: 3 vs 2 customers, 62 vs 0 buildings off grid, 1 vs 0 stages, 49.389 vs 49.484 Hz.
+The default is **AUFLS only vs Rakshak hybrid** at 5 %: 3 vs 2 customers, 1 vs 0 stages, 49.389 vs 49.484 Hz. During the dip AUFLS takes 62 campus buildings off grid; the hybrid takes none.
 
 ![Compare](guide_img/12-compare.jpg)
 
+**Why "No protection" switches the event to 15 %.** Without protection nothing is ever switched off, so the grid only shows harm when it collapses. In the 5 % event it rides through at 49.09 Hz (below the 49.4 Hz AUFLS setting, but above the 47.5 Hz limit generators must ride through), so every building stays green. Even at 10 % and 12 % it only reaches 48.18 and 47.82 Hz. At 15 % it reaches 47.5 Hz at 9.0 s and the whole area blacks out. Choosing "No protection" therefore moves the event to 15 %; you can set it back to 5 % and the note explains what you see.
+
+**What each preset shows (end of the 6-minute run):**
+
+| Preset | 5 % event: customers · stages · lowest · highest | 15 % event: customers · stages · lowest · highest |
+|---|---|---|
+| AUFLS only | 3 · 1 · 49.389 · 50.072 | 49 · 2 · 49.139 · 50.002 |
+| Fixed threshold rule | 31 · 0 · 49.510 · 50.428 | 75 · 0 · 49.423 · 50.532 |
+| Rakshak predictive | 1 · 0 · 49.478 · 50.012 | 6 · 0 · 49.423 · 50.002 |
+| Rakshak hybrid | 2 · 0 · 49.484 · 50.012 | 5 · 0 · 49.480 · 50.002 |
+| Rakshak predictive · slow network | 3 · 1 · 49.389 · 50.072 | 49 · 2 · 49.139 · 50.002 |
+| Rakshak hybrid · slow network | 2 · 0 · 49.475 · 50.012 | 5 · 1 · 49.381 · 50.000 |
+| No protection | 0 · 0 · 49.090 · 50.012 | 503 · 0 · Blackout at 9.0 s · 50.000 |
+
+At 15 %, AUFLS cuts RVCE's feeder from 6.0 s to 269.5 s. The hybrid on a slow network lets stage 1 trip once, so the campus is off grid from 6.5 s to 150.5 s, but it still affects only 5 customers.
+
 **Good pairs to show:**
 
-| Left vs right | Point it makes |
-|---|---|
-| AUFLS only vs Rakshak predictive | Same event: whole campus off grid vs 1 customer paused |
-| Fixed threshold rule vs Rakshak predictive | Both avoid AUFLS; 31 vs 1 customers; overshoot 50.43 vs 50.01 Hz |
-| Rakshak predictive · slow network vs Rakshak hybrid · slow network | Pre-arming beats delay (Story scene 6) |
-| No protection vs AUFLS only | Why AUFLS exists: 49.09 Hz with nothing acting |
+| Left vs right | Event | Point it makes |
+|---|---|---|
+| AUFLS only vs Rakshak predictive | 5 % | Same event: whole campus off grid vs 1 customer paused |
+| Fixed threshold rule vs Rakshak predictive | 5 % | Both avoid AUFLS; 31 vs 1 customers; overshoot 50.43 vs 50.01 Hz |
+| Rakshak predictive · slow network vs Rakshak hybrid · slow network | 5 % | Pre-arming beats delay (Story scene 6) |
+| No protection vs AUFLS only | 15 % | Why AUFLS exists: blackout of 503 customers vs 49 customers and 2 stages |
+| No protection vs Rakshak hybrid | 15 % | Blackout vs 5 customers, no AUFLS stage |
+| AUFLS only vs Rakshak hybrid | 15 % | A large event: 49 customers and the campus off grid for about 4.4 minutes vs 5 customers |
 
 ### 8.4 Explore view: your own scenario
 

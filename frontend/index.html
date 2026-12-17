@@ -71,7 +71,14 @@
       <div class="compare-pickers">
         <label>Left <select id="cmp-left"></select></label>
         <label>Right <select id="cmp-right"></select></label>
+        <label class="span2">Event
+          <select id="cmp-event">
+            <option value="0.05">Generator trip: 5 % of supply lost (story event)</option>
+            <option value="0.15">Large trip: 15 % of supply lost</option>
+          </select>
+        </label>
       </div>
+      <p class="cmp-note" id="cmp-note" hidden></p>
       <div class="kpi-grid" id="cmp-kpis"></div>
       <div class="chart-box"><div class="chart" id="cmp-chart"></div></div>
     </section>

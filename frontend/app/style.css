@@ -125,9 +125,15 @@ h1, h2, h3 { margin: 0; letter-spacing: -.01em; }
 .compare-pickers select { width: 100%; min-width: 0; }
 .compare-pickers { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
 .compare-pickers label { min-width: 0; display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+.compare-pickers .span2 { grid-column: 1 / -1; }
+.cmp-note { margin: -4px 0 14px; font-size: 12.5px; line-height: 1.45; color: var(--muted); }
+.cmp-note b { color: var(--text); font-weight: 600; }
+.side-tag .tag-hz { margin-left: 6px; font: 600 12px var(--mono); font-variant-numeric: tabular-nums; color: var(--muted); }
+.side-tag .tag-hz.warn { color: var(--curtailed); } .side-tag .tag-hz.bad { color: var(--open); }
 .kpi-grid { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 0; font-size: 13px; }
 .kpi-grid > div { padding: 7px 6px; border-bottom: 1px solid var(--line); }
 .kpi-grid .h { color: var(--muted); font-size: 12px; font-weight: 500; }
+.kpi-grid .h.v { font-family: var(--font); line-height: 1.3; }   /* policy names in the header read as text, not numbers */
 .kpi-grid .v { text-align: right; font-family: var(--mono); font-variant-numeric: tabular-nums; }
 .kpi-grid .better { color: var(--ok); font-weight: 600; }
 .kpi-grid .worse { color: var(--open); }
@@ -257,6 +263,7 @@ body.page-mode .timeline, body.page-mode .stage { display: none; }
   .panel { left: 8px; right: 8px; top: auto; bottom: 8px; width: auto; max-height: 52%; padding: 16px; }
   .building, .drawer { left: 8px; right: 8px; width: auto; top: 8px; bottom: auto; max-height: 60%; }
   .view-tools { top: 8px; bottom: auto; left: 8px; }
+  .side-tag { width: max-content; max-width: calc(50vw - 22px); white-space: normal; font-size: 12px; padding: 4px 10px; border-radius: 12px; }
   .legend { display: none; }
   .grid2, .headline { grid-template-columns: 1fr; }
   .page { padding: 18px 16px 48px; }

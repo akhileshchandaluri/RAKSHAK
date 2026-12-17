@@ -5,7 +5,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backend"))
 
-from replay import PRESETS, build_replay  # noqa: E402
+from replay import EVENT_LOSSES, PRESETS, build_replay, preset_fields  # noqa: E402
 from simulation import ScenarioRequest  # noqa: E402
 
 _cache = {}
@@ -46,6 +46,17 @@ class ReplayTests(unittest.TestCase):
         central, hybrid = replay("npmrd_comms"), replay("hybrid_comms")
         self.assertGreater(hybrid["nadir"], 49.4)
         self.assertGreaterEqual(hybrid["nadir"], central["nadir"])
+
+    def test_compare_event_sizes(self):
+        """The Compare view offers the story event and a large one; nothing else is accepted."""
+        self.assertEqual(preset_fields("none"), PRESETS["none"])
+        big = preset_fields("none", 0.15)
+        self.assertEqual(big["generation_loss"], 0.15)
+        self.assertEqual({k: v for k, v in big.items() if k != "generation_loss"},
+                         {k: v for k, v in PRESETS["none"].items() if k != "generation_loss"})
+        self.assertIn(0.05, EVENT_LOSSES)
+        with self.assertRaises(ValueError):
+            preset_fields("none", 0.07)
 
 
 if __name__ == "__main__":
