@@ -15,6 +15,9 @@ const PRESET_LABEL = {
   npmrd_comms: "Rakshak predictive · slow network", hybrid_comms: "Rakshak hybrid · slow network", none: "No protection",
 };
 
+// The slow-network presets are shown only in Story scene 6; Compare offers the other five.
+const COMPARE_PRESETS = Object.keys(PRESET_LABEL).filter((k) => !k.endsWith("_comms"));
+
 const S = {
   mode: null, campus: null, world: null, replays: new Map(), current: [], sceneIndex: 0,
   selected: null, summary: null, decisionShown: null, cmp: ["aufls", "hybrid"],
@@ -587,7 +590,7 @@ function sideTag(el, k, frame) {
 function fillCompare() {
   for (const [id, k] of [["cmp-left", 0], ["cmp-right", 1]]) {
     const sel = $(id);
-    sel.innerHTML = Object.entries(PRESET_LABEL).map(([v, l]) => `<option value="${v}" ${S.cmp[k] === v ? "selected" : ""}>${l}</option>`).join("");
+    sel.innerHTML = COMPARE_PRESETS.map((v) => `<option value="${v}" ${S.cmp[k] === v ? "selected" : ""}>${PRESET_LABEL[v]}</option>`).join("");
     sel.onchange = () => {
       S.cmp[k] = sel.value;
       // Without protection the grid rides through the 5 % story event with nothing switched off, so it

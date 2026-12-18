@@ -387,7 +387,7 @@ All presets use the same event:
 | Rakshak hybrid · slow network | 49.475 Hz | none | 2 | up to 6 paused | 50.012 Hz | 7 appliances trip locally at 5.2 s |
 | No protection | **49.090 Hz** | none (nothing acts) | 0 | none cut | 50.012 Hz | Frequency sits far below 49.4 Hz: dangerous |
 
-"Slow network" means about 1.5 s delay (±0.75 s jitter) with 40 % of commands lost.
+"Slow network" means about 1.5 s delay (±0.75 s jitter) with 40 % of commands lost. The two slow-network presets appear only in Story scene 6; the Compare dropdown leaves them out.
 
 ### 8.2 Story view, scene by scene
 
@@ -466,7 +466,7 @@ Press **Next** to move on. Each scene loads its replay, flies the camera, and pl
 
 ### 8.3 Compare view
 
-Pick any two presets (Left, Right) and an **Event**: the 5 % story event or a large 15 % trip. Both sides play in lock-step on a split screen, with:
+Pick any two of five presets (Left, Right) and an **Event**: the 5 % story event or a large 15 % trip. Both sides play in lock-step on a split screen, with:
 - a label over each half showing the policy and that side's frequency right now (or "Blackout");
 - a table of customers affected, buildings off grid now, AUFLS stages, lowest frequency and highest frequency (the better value is highlighted; overshoot only counts above 50.05 Hz);
 - a frequency chart over 0–90 s with the 49.4 Hz line (a side that collapses ends its line at the 47.5 Hz blackout line);
@@ -486,11 +486,9 @@ The default is **AUFLS only vs Rakshak hybrid** at 5 %: 3 vs 2 customers, 1 vs 0
 | Fixed threshold rule | 31 · 0 · 49.510 · 50.428 | 75 · 0 · 49.423 · 50.532 |
 | Rakshak predictive | 1 · 0 · 49.478 · 50.012 | 6 · 0 · 49.423 · 50.002 |
 | Rakshak hybrid | 2 · 0 · 49.484 · 50.012 | 5 · 0 · 49.480 · 50.002 |
-| Rakshak predictive · slow network | 3 · 1 · 49.389 · 50.072 | 49 · 2 · 49.139 · 50.002 |
-| Rakshak hybrid · slow network | 2 · 0 · 49.475 · 50.012 | 5 · 1 · 49.381 · 50.000 |
 | No protection | 0 · 0 · 49.090 · 50.012 | 503 · 0 · Blackout at 9.0 s · 50.000 |
 
-At 15 %, AUFLS cuts RVCE's feeder from 6.0 s to 269.5 s. The hybrid on a slow network lets stage 1 trip once, so the campus is off grid from 6.5 s to 150.5 s, but it still affects only 5 customers.
+At 15 %, AUFLS cuts RVCE's feeder from 6.0 s to 269.5 s.
 
 **Good pairs to show:**
 
@@ -498,7 +496,6 @@ At 15 %, AUFLS cuts RVCE's feeder from 6.0 s to 269.5 s. The hybrid on a slow ne
 |---|---|---|
 | AUFLS only vs Rakshak predictive | 5 % | Same event: whole campus off grid vs 1 customer paused |
 | Fixed threshold rule vs Rakshak predictive | 5 % | Both avoid AUFLS; 31 vs 1 customers; overshoot 50.43 vs 50.01 Hz |
-| Rakshak predictive · slow network vs Rakshak hybrid · slow network | 5 % | Pre-arming beats delay (Story scene 6) |
 | No protection vs AUFLS only | 15 % | Why AUFLS exists: blackout of 503 customers vs 49 customers and 2 stages |
 | No protection vs Rakshak hybrid | 15 % | Blackout vs 5 customers, no AUFLS stage |
 | AUFLS only vs Rakshak hybrid | 15 % | A large event: 49 customers and the campus off grid for about 4.4 minutes vs 5 customers |
