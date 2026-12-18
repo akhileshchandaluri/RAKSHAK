@@ -17,7 +17,7 @@ const PRESET_LABEL = {
 
 const S = {
   mode: null, campus: null, world: null, replays: new Map(), current: [], sceneIndex: 0,
-  selected: null, summary: null, calibration: [], decisionShown: null, cmp: ["aufls", "hybrid"],
+  selected: null, summary: null, decisionShown: null, cmp: ["aufls", "hybrid"],
   cmpLoss: 0.05,        // Compare event: fraction of supply lost (0.05 story event, 0.15 large event)
   splitPresets: null,
 };
@@ -711,7 +711,7 @@ async function route() {
   $("explainer").hidden = true;
   layoutOverlays();
   player.pause();
-  if (S.mode === "results") renderResults($("page-results"), S.summary, S.calibration, S.network);
+  if (S.mode === "results") renderResults($("page-results"), S.summary, S.network);
   if (S.mode === "methods") renderMethods($("page-methods"));
   if (!S.world) return;
   if (S.mode === "story") showScene(S.sceneIndex);
@@ -727,7 +727,7 @@ function applyTheme(mode) {
   try { localStorage.setItem("rakshak.theme", mode); } catch (_) { /* storage unavailable */ }
   $("theme").title = `Theme: ${mode}`;
   if (S.current.length) render(player.t, S.current);
-  if (S.mode === "results") renderResults($("page-results"), S.summary, S.calibration, S.network);
+  if (S.mode === "results") renderResults($("page-results"), S.summary, S.network);
 }
 $("theme").addEventListener("click", () => {
   let mode = "system";
@@ -788,9 +788,8 @@ async function initMapData() {
 // ---------------------------------------------------------------- boot
 async function boot() {
   renderMethods($("page-methods"));
-  [S.summary, S.calibration, S.network] = await Promise.all([
-    fetchJSON("/api/paper-results").catch(() => null), fetchJSON("/api/calibration").catch(() => []),
-    fetchJSON("/api/network-results").catch(() => null),
+  [S.summary, S.network] = await Promise.all([
+    fetchJSON("/api/paper-results").catch(() => null), fetchJSON("/api/network-results").catch(() => null),
   ]);
   S.campus = await fetchJSON("/api/campus");
   S.world = new World($("world"), S.campus);

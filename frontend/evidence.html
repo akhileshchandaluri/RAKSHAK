@@ -1,20 +1,110 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="review.css"><title>Rakshak · Evidence and model</title><main><a href="index.html">← Simulation</a><h1>What the simulation represents</h1><p>A reproducible grid-resilience simulation testbed. It is not a validated digital twin of a physical feeder. All control actions operate on simulated devices.</p>
-<section><h2>How India manages disturbances</h2><p>Generation response and reserves help balance supply and demand. Operators can manage demand. Emergency protection such as AUFLS disconnects assigned blocks. A local line fault requires isolation and repair even when system frequency is normal. The local-fault preset assumes an ideal stiff upstream grid holding 50 Hz, to isolate service continuity from area-frequency dynamics. Restoration requires available supply and appropriate operator permission.</p><p>Normal frequency band: 49.90–50.05 Hz around 50 Hz. <a href="https://www.cercind.gov.in/regulations/180-SOR.pdf">CERC IEGC statement of reasons</a>.</p><p>Reference AUFLS profile: 49.4 / 49.2 / 49.0 / 48.8 Hz with 5 / 6 / 7 / 7% allocations. This dashboard scales the dated profile to its initial demand and discrete blocks, rather than asserting a specific utility's feeder wiring. <a href="https://www.srpc.kar.nic.in/website/2023/meetings/special/splocc_20240327mom.pdf">SRPC task force, March 2024</a>.</p><p>ADMS is separate. A published Southern Region example includes frequency, overdrawal and sustained duration. This short experiment does not reproduce that full logic. <a href="https://www.srpc.kar.nic.in/website/2022/commercial/m40tcc_42srpc.pdf">Dated ADMS example, 2022</a>.</p></section>
-<section>
-<h2>Historical event comparison</h2>
-<p>Each run starts at the reported pre-event frequency and applies the reported generation loss as one step. The 200 and 250 GW system bases are sensitivity assumptions. The frequency nadirs are reported observations. The four-stage relay settings and governor parameters come from Rakshak's reference model.</p>
-<button id="run-field-check" type="button">Compare with Rajasthan and Khavda</button>
-<p id="field-check-status" role="status"></p>
-<div style="overflow-x:auto">
-<table>
-<thead><tr><th>Event and source</th><th>Assumed base (GW)</th><th>Initial (Hz)</th><th>Observed nadir (Hz)</th><th>Simulated nadir (Hz)</th><th>Error (Hz)</th><th>Simulated AUFLS block trips</th></tr></thead>
-<tbody id="field-check-results"></tbody>
-</table>
-</div>
-</section>
-<section><h2>Fair comparison</h2><p>Reference AUFLS and AUFLS + Rakshak use identical inventories, generation response, reserves and backup. Rakshak can pause enrolled flexible loads before a feeder stage is needed. It cannot create electricity or power a disconnected home without backup.</p><p>DR 49.60 Hz, −0.50 Hz/s predictive trigger, 100 ms relay dwell, 180 s compressor lockout and 47.5 Hz study cutoff are declared assumptions. The cutoff is not a universal generator trip setting. Stage targets are rounded to whole modeled blocks. No voltage or network power-flow model is included.</p></section>
-<section><h2>Why appliances have different priorities</h2><p>Critical continuity protects designated life-support and clinical circuits. Essential service protects basic household services by project policy. Ordinary includes TV, cooking and active washing cycles. Flexible includes enrolled comfort AC, storage heating and EV charging. Protected does not mean always consuming rated power. User demand, permission and electrical supply are separate.</p><p>Domestic refrigerators remain protected conservatively. Vaccine refrigerators require separate clinical classification. Electrical supply alone does not prove temperature safety.</p></section>
-<section><h2>Appliance evidence register</h2><p>Each value is a representative input, a documented product example or an explicit assumption. Wattage varies with model and operating conditions. VA is not interchangeable with active watts.</p><div id="catalog-evidence"></div></section>
-<section><h2>Research positioning</h2><p><a href="https://arxiv.org/abs/2411.11893">Oyefeso et al.</a> establish experimental AC coordination and HIL testing. <a href="https://arxiv.org/abs/1211.0248">Sinitsyn et al.</a> study TCL synchronization. <a href="https://arxiv.org/abs/1305.0585">Zhao et al.</a> establish load-side frequency-control theory. These prior results mean demand response and staggering alone are not new.</p><p>Our candidate contribution is auditable, consent-aware service protection and restoration alongside conventional protection. Novelty and field performance remain to be established. <a href="https://www.nist.gov/digital-twins/definitions-and-state-art">NIST guidance</a> explains why physical-system connection and validation matter for digital-twin claims.</p></section></main><script src="appliance-catalog.js"></script><script>
-for(const [key,spec] of Object.entries(APPLIANCE_CATALOG)){const card=document.createElement('article'),title=document.createElement('h3'),body=document.createElement('p'),source=document.createElement('a');title.textContent=spec.name+' · '+spec.power_w+' W/unit';body.textContent=spec.evidence_kind+' · '+spec.basis+' '+spec.priority_basis;source.textContent='Evidence source';source.href=spec.source;source.rel='noopener noreferrer';source.target='_blank';card.append(title,body,source);document.getElementById('catalog-evidence').append(card);}
-</script><script src="field-check.js"></script></html>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rakshak · Evidence register</title>
+<script>
+  // Same theme choice as the twin (light, dark or follow the system).
+  try { const t = localStorage.getItem("rakshak.theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (_) { /* storage unavailable */ }
+</script>
+<style>
+  :root { --bg: #f4f5f7; --surface: #fff; --text: #16181d; --muted: #5b6270; --line: #e2e5ea; --accent: #2f6fe4; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg: #0e1116; --surface: #161a21; --text: #e6e8ec; --muted: #9aa3b2; --line: #262c36; --accent: #6f9cff; } }
+  :root[data-theme="dark"] { --bg: #0e1116; --surface: #161a21; --text: #e6e8ec; --muted: #9aa3b2; --line: #262c36; --accent: #6f9cff; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.55 Inter, system-ui, sans-serif; }
+  main { max-width: 1000px; margin: 0 auto; padding: 28px 16px 60px; }
+  a { color: var(--accent); }
+  h1 { font-size: 28px; margin: 14px 0 6px; }
+  h2 { font-size: 18px; margin: 0 0 4px; }
+  .lede, .sub { color: var(--muted); }
+  section { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px; margin: 18px 0; }
+  .scroll { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; margin-top: 8px; }
+  th, td { padding: 8px 10px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); }
+  th { color: var(--muted); font-weight: 500; }
+  td.n { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  ul { margin: 8px 0 0; padding-left: 20px; }
+</style>
+</head>
+<body>
+<main>
+  <a href="index.html#methods">← Back to the twin</a>
+  <h1>Evidence register</h1>
+  <p class="lede">Where the twin's numbers come from: RVCE's own documents, the grid rules, and a published source for every equipment rating. Control actions in the twin act on simulated appliances.</p>
+
+  <section>
+    <h2>RVCE documents</h2>
+    <div class="sub">Public documents from RVCE's NAAC submission and website.</div>
+    <div class="scroll"><table>
+      <thead><tr><th>Document</th><th>What the twin uses from it</th></tr></thead>
+      <tbody>
+        <tr><td><a href="https://rvce.edu.in/wp-content/uploads/2025/11/Cr_7.1.2_File_2_Wheeling_to_grid_Bill_from_BESCOM.pdf" target="_blank" rel="noopener">BESCOM HT bill, April 2024, with the maintenance office note RVE/CM/83/24-25</a> (NAAC Criterion 7.1.2, File 2)</td>
+          <td>262,800 kWh imported, 3,230 kWh for sub-metered tenants, 51,680 kWh of rooftop solar used on campus, so 311,250 kWh in the month: a 432 kW average. Contract demand 740 kVA, maximum demand 566 kVA.</td></tr>
+        <tr><td><a href="https://rvce.edu.in/wp-content/uploads/2025/09/Final-submitted-SSR_28-June-2024_latest.pdf" target="_blank" rel="noopener">NAAC Self Study Report, 28 June 2024</a></td>
+          <td>Campus and built-up area; 122 classrooms, 95 smart boards, 27 projectors, 155 labs, 2,499 desktops, 140 Wi-Fi points, 9 lifts, 1,280 hostel rooms; 980 kVA of generators; the campus key plan.</td></tr>
+        <tr><td><a href="https://rvce.edu.in/wp-content/uploads/2025/11/Cr_7.1.2_File_1_Solar_Energy_MoU_with_BESCOM.pdf" target="_blank" rel="noopener">BESCOM rooftop solar commissioning report</a> (NAAC Criterion 7.1.2, File 1)</td>
+          <td>RVCE is one BESCOM HT consumer; 500 kW of rooftop solar on eight buildings.</td></tr>
+        <tr><td><a href="https://rvce.edu.in/wp-content/uploads/2025/11/Cr_7.1.2_File_4_Solar_Power_Facility_in_various_departments_Geotagged_Photos.pdf" target="_blank" rel="noopener">Solar facility photographs</a> (NAAC Criterion 7.1.2, File 4)</td>
+          <td>Which buildings carry the panels.</td></tr>
+        <tr><td><a href="https://rvce.edu.in/facilities/health_centres/" target="_blank" rel="noopener">RVCE Health Centre page</a></td>
+          <td>The Medical Centre, kept on protected supply and never cut.</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section>
+    <h2>Grid rules</h2>
+    <div class="scroll"><table>
+      <thead><tr><th>Rule</th><th>Value</th><th>Source</th></tr></thead>
+      <tbody>
+        <tr><td>Normal frequency band</td><td>49.90–50.05 Hz</td><td><a href="https://www.cercind.gov.in/regulations/180-SOR.pdf" target="_blank" rel="noopener">CERC Indian Electricity Grid Code</a></td></tr>
+        <tr><td>AUFLS stages</td><td>49.4 / 49.2 / 49.0 / 48.8 Hz, shedding 5 / 6 / 7 / 7 % of load</td><td><a href="https://www.srpc.kar.nic.in/website/2023/meetings/special/splocc_20240327mom.pdf" target="_blank" rel="noopener">SRPC AUFLS task force, March 2024</a></td></tr>
+        <tr><td>Generator ride-through limit</td><td>47.5 Hz; below it generators disconnect and the grid blacks out</td><td>CEA Technical Standards for Connectivity to the Grid</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section>
+    <h2>Appliance priorities</h2>
+    <ul>
+      <li><strong>Critical:</strong> medical equipment (oxygen concentrators, monitors, ventilators, vaccine fridges). Never paused.</li>
+      <li><strong>Essential:</strong> lights, fans, fridges, water pumps; on campus also servers, Wi-Fi, lifts, exit signs and CCTV. Never paused.</li>
+      <li><strong>Flexible:</strong> air conditioners, water heaters and EV chargers. Rakshak may pause them for a few minutes, only with consent.</li>
+      <li><strong>Ordinary:</strong> TV, cooking and washing. Left alone.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Campus equipment ratings</h2>
+    <div class="sub">Every rating used for RVCE's buildings. Each building card in the twin shows its own equipment with these sources.</div>
+    <div class="scroll" id="campus-equipment"><p class="sub">Loading…</p></div>
+  </section>
+
+  <section>
+    <h2>Neighbourhood appliance ratings</h2>
+    <div class="sub">Ratings for the 500 simulated homes, clinics and services around the campus.</div>
+    <div class="scroll" id="household-equipment"></div>
+  </section>
+</main>
+<script src="appliance-catalog.js"></script>
+<script>
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const link = (url, text) => url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(text)}</a>` : esc(text);
+  const TIER = ["Critical", "Essential", "Flexible", "Ordinary"];
+  const KIND = { programme: "Government programme", datasheet: "Maker datasheet", utility: "Utility value", engineering: "Engineering sizing", declared: "Declared estimate" };
+
+  document.getElementById("household-equipment").innerHTML = `<table><thead><tr><th>Appliance</th><th>Rating</th><th>Priority</th><th>Source</th></tr></thead><tbody>${
+    Object.values(APPLIANCE_CATALOG).filter((a) => a.power_w > 0).map((a) => `<tr><td>${esc(a.name)}</td><td class="n">${a.power_w.toLocaleString()} W</td>
+      <td>${TIER[a.tier] ?? "—"}</td><td>${link(a.source, new URL(a.source).hostname.replace(/^www\./, ""))}</td></tr>`).join("")}</tbody></table>`;
+
+  fetch("/api/campus").then((r) => r.json()).then((campus) => {
+    const items = Object.values(campus.equipment.items);
+    document.getElementById("campus-equipment").innerHTML = `<table><thead><tr><th>Equipment</th><th>Rating</th><th>Source</th></tr></thead><tbody>${
+      items.map((it) => `<tr><td>${esc(it.name)}${it.essential ? " · essential" : it.flexible ? " · flexible" : ""}</td><td class="n">${it.watts.toLocaleString()} W</td>
+        <td>${link(it.url, it.source)}<br><span class="sub">${esc(KIND[it.evidence] || it.evidence)}</span></td></tr>`).join("")}</tbody></table>`;
+  }).catch(() => { document.getElementById("campus-equipment").innerHTML = '<p class="sub">Start the server (python run_sim.py) to list the campus ratings.</p>'; });
+</script>
+</body>
+</html>

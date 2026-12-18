@@ -22,9 +22,9 @@ app = FastAPI(title="Project Rakshak — Grid Resilience Simulator")
 default_scenario = ScenarioRequest()
 hil_lock = asyncio.Lock()
 inventory_store = InventoryStore()
+# The appliance-request API has no page in the twin. Reviews need RAKSHAK_REVIEWER_TOKEN; without it
+# a random, unprinted token keeps the review endpoint closed.
 reviewer_token = os.getenv("RAKSHAK_REVIEWER_TOKEN") or secrets.token_urlsafe(24)
-if not os.getenv("RAKSHAK_REVIEWER_TOKEN"):
-    print("Local reviewer credential (this server session): " + reviewer_token, flush=True)
 
 
 def frozen_inventory(scenario):

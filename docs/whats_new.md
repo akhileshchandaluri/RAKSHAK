@@ -68,6 +68,14 @@ These changes answer the weaknesses found in the review of the paper.
 - **Scale (E9):** 1,000 to 200,000 appliances; above 2,000 the selection sorts homes by flexible power, which is exact for the first objective.
 - **Twin:** the Results page shows the 39-bus table; Explore and Compare offer adaptive AUFLS.
 
+## Latest update: a simpler website
+
+- **Results** now shows the headline numbers, a one-row-per-method table, customers by event, the slow-network chart and the IEEE 39-bus table. The paired statistics, the safety-margin sweep and the calibration fit stay in the paper.
+- **Methods** keeps what is new, the frequency rules, every model and data source, and the main assumptions.
+- **Evidence register** (`evidence.html`) links RVCE's own documents (the April 2024 bill, the NAAC report, the solar reports), the grid rules and the source of every equipment rating.
+- **Compare** can run the 5 % story trip or a large 15 % trip, so "No protection" shows its blackout.
+- **Removed:** the Phase-2 street view and the appliance request and reviewer pages. They only worked with the street view; nothing in the twin showed an approved appliance. The request API remains in the backend for its tests.
+
 ## The novelty, in three sentences
 
 1. Existing schemes either cut whole feeders (AUFLS) or curtail appliances by a fixed frequency rule. **Rakshak computes the minimum appliance relief from a predicted frequency nadir and picks the fewest consenting customers to supply it**, so AUFLS never operates while far fewer homes are touched.

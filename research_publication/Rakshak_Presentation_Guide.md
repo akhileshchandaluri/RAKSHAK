@@ -287,10 +287,9 @@ These come from Phase 2 and are kept for history. Know that they exist, but don'
 
 | Part | What it is | What to say if asked |
 |---|---|---|
-| `firmware/` (ESP32) | A low-voltage bench demo. The board receives simulated frequency and RoCoF over USB serial. In Hybrid mode it holds a **pre-armed RoCoF value** and opens its relay **locally**, reporting `local_trip`, without waiting for a command | "It shows the local trigger fits on a cheap microcontroller. It is fed simulated frequency, not a real grid, and we have not run a field trial." |
+| `firmware/` (ESP32) | A low-voltage bench sketch. The board receives simulated frequency and RoCoF over USB serial. In Hybrid mode it holds a **pre-armed RoCoF value** and opens its relay **locally**, reporting `local_trip`, without waiting for a command. Its screen was the old street view, which has been removed, so it is not part of the demo | "It shows the local trigger fits on a cheap microcontroller. It is fed simulated frequency, not a real grid, and we have not run a field trial." |
 | NILM demo (`backend/nilm_engine.py`) | Non-intrusive load monitoring: guessing which appliances are running from a building's total power | "Phase 2 work; the current controllers do not depend on it." |
-| Appliance requests, reviewer, evidence register (`appliances.html`, `reviewer.html`, `evidence.html`) | Phase-2 workflow pages: residents request to enrol an appliance, a reviewer approves it, and an evidence list. Linked at the bottom of Methods | "This is how consent would be collected and checked." |
-| `street.html` | The original Phase-2 street of 12 illustrative buildings | "Our first version, before the campus twin." |
+| Evidence register (`evidence.html`) | RVCE's source documents with links (the April 2024 bill, the NAAC report, the solar reports), the grid rules, and the source of every equipment rating. Linked at the bottom of Methods | "Every number in the twin has a source; here they are." |
 | `docs/whats_new.md` | What changed since Phase 2, in one page | Read it once before the viva |
 
 **Phase 2 in one line:** a swing-equation simulator with a fixed 49.6 Hz threshold rule on 12 illustrative buildings. **Now:** a calibrated SFR model, NP-MRD and the hybrid, nine experiments, and a sourced twin of the real campus.
@@ -583,15 +582,15 @@ The directory lists every campus building. Cut buildings come first, and each ro
 - 1.1 customers per event with Rakshak, against 11.1 with AUFLS;
 - 0.00 AUFLS stages, against 0.56;
 - 0.0 Wh critical energy lost, against 1.73 Wh;
-- 0.007 Hz calibration error on the held-out event.
+- on the IEEE 39-bus grid, AUFLS operated in 0 of 18 generator losses with Rakshak, against 12 of 18.
 
-**Charts and tables:**
+**Tables and charts:**
+- **Average per event:** every method's customers affected, AUFLS stages and critical energy lost;
 - customers per event for every method, by inertia and event size;
-- AUFLS stages against command delay at 40 % loss;
-- the safety-margin trade-off;
-- paired differences with 95 % intervals;
-- the **IEEE 39-bus table**: losses with AUFLS, lowest bus, overshoots, relief against ideal, and false actions on non-losses, plus the recovery line;
-- the calibration table.
+- AUFLS stages against command delay, with 40 % of commands lost;
+- the **IEEE 39-bus table**: generator losses where AUFLS operated and the lowest frequency, for AUFLS, adaptive AUFLS and both Rakshak modes.
+
+The paired statistics, the safety-margin sweep and the calibration fit are in the paper, not on this page.
 
 ### 8.7 Methods page
 
@@ -600,12 +599,12 @@ The directory lists every campus building. Cut buildings come first, and each ro
 It covers:
 - what is new;
 - every frequency threshold and its source;
-- restoration rules;
+- what happens after the event;
 - every model with its citation;
-- data sources;
-- all assumptions.
+- the RVCE campus data (bill, NAAC counts, solar, backup, maps);
+- the main assumptions.
 
-Use it when an examiner asks "where does this come from?". At the bottom are links to the older Phase-2 pages: evidence register, appliance requests, reviewer, and street view.
+Use it when an examiner asks "where does this come from?". The link at the bottom opens the **evidence register**, with links to RVCE's documents and the source of every equipment rating.
 
 ---
 

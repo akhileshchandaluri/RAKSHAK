@@ -76,7 +76,7 @@ Without them, or offline, the twin falls back to the drawn model. The credits li
 
 Colours in the 3D view: **green** supplied, **amber** flexible appliances paused by Rakshak, **red** grid supply cut (violet windows: essential circuits on UPS/generator), **grey** outside RVCE or no load. Only campus buildings are coloured; the neighbourhood's homes are simulated and counted but drawn grey.
 
-The original street view is at `/street.html`. The appliance request and review pages are at `/appliances.html` and `/reviewer.html`; the server prints the reviewer credential on start.
+The evidence register at `/evidence.html` (linked from Methods) lists RVCE's source documents, the grid rules, and the source of every equipment rating.
 
 ## Reproduce
 
