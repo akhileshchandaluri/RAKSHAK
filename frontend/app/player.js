@@ -9,6 +9,7 @@ export class Replay {
     this.frames = data.frames;
     this.n = data.buildings.length;
     this.duration = this.frames.at(-1).t;
+    this.blackoutT = this.frames.find((f) => f.x)?.t ?? Infinity;   // when the grid collapsed, if it did
     // Checkpoints of the full state array for fast seeking.
     this.checkpoints = [];
     const state = new Uint8Array(this.n);
@@ -75,12 +76,16 @@ export class Replay {
     }
     affected = hit.size;
     const stages = new Set(this.data.decisions.filter((d) => d.kind === "aufls" && d.t <= t).map((d) => d.stage)).size;
-    let fmin = 50;
-    for (let i = 0; i <= this.frameIndex(t); i++) fmin = Math.min(fmin, this.frames[i].f, this.frames[i].m?.[1] ?? 50);
+    let fmin = 50, fmax = 50;
+    for (let i = 0; i <= this.frameIndex(t); i++) {
+      fmin = Math.min(fmin, this.frames[i].f, this.frames[i].m?.[1] ?? 50);
+      fmax = Math.max(fmax, this.frames[i].f);
+    }
+    const blackout = t >= this.blackoutT;
     const campus = this.campusLive ??= this.data.buildings.filter((b) => b.campus_id != null && !b.no_load);
     const campusCut = campus.filter((b) => state[b.i] === 2 || state[b.i] === 3).length;
     const campusCutPeak = this.campusOffPeak[this.frameIndex(t)];   // most campus buildings off grid so far
-    return { affected, cut, paused, stages, fmin, campusCut, campusCutPeak, critical: this.data.metrics.protected_sites_interrupted };
+    return { affected, cut, paused, stages, fmin, fmax, blackout, campusCut, campusCutPeak, critical: this.data.metrics.protected_sites_interrupted };
   }
 
   decisionsUpTo(t) { return this.data.decisions.filter((d) => d.t <= t); }

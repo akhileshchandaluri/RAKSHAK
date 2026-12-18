@@ -376,8 +376,10 @@ class NadirPredictivePolicy(DispatchPolicy):
                 return 0.0
             protection_floor, floor = floor, max(floor, self.normal_band_hz - 0.10)
         count = int(np.argmin(minima >= floor)) if not np.all(minima >= floor) else len(ready)
+        single = False
         if band_phase and count == 0 and minima[0] >= protection_floor:
             count = 1     # always allow one appliance per step, so large single loads are not stranded
+            single, floor = True, protection_floor
         if count == 0:
             fleet.recovery["blocked"] = len(ready)
             return 0.0
@@ -402,7 +404,10 @@ class NadirPredictivePolicy(DispatchPolicy):
                 "buildings": [b.idx for b, _ in ready[:count]],
                 "summary": (f"Reconnected {restored} appliance(s) ({picked_w / 1000:.1f} kW). With their restart surge "
                             f"the predicted minimum stays at {float(minima[count - 1]):.3f} Hz, above the "
-                            f"{floor:.2f} Hz restoration floor; the most comfort-urgent go first."),
+                            + (f"{floor:.2f} Hz protection floor (one appliance per step is always allowed "
+                               f"once frequency is back in the normal band, so large loads are not stranded)"
+                               if single else f"{floor:.2f} Hz restoration floor")
+                            + "; the most comfort-urgent go first."),
             })
         return picked_w
 

@@ -51,7 +51,7 @@ python run_sim.py
 Then open http://127.0.0.1:8000. The app has five views:
 
 - **Story:** a seven-step guided demonstration: the twin, a generator trip, AUFLS cutting feeders, the fixed-threshold rule, Rakshak's predictive relief, the pre-armed hybrid under bad communication, and the evidence.
-- **Compare:** two policies replayed side by side on the same event, with a frequency chart and outcome table.
+- **Compare:** two policies replayed side by side on the same event (the 5 % story trip or a large 15 % trip), with a frequency chart and outcome table. Choosing "No protection" switches to the 15 % trip, where it blacks out; in the 5 % trip it rides through at 49.09 Hz with nothing switched off.
 - **Explore:** run your own scenario (policy, event size, inertia, participation, latency, packet loss).
 - **Results:** the paper's experiments and calibration.
 - **Methods:** every model's source and assumptions.
@@ -76,7 +76,7 @@ Without them, or offline, the twin falls back to the drawn model. The credits li
 
 Colours in the 3D view: **green** supplied, **amber** flexible appliances paused by Rakshak, **red** grid supply cut (violet windows: essential circuits on UPS/generator), **grey** outside RVCE or no load. Only campus buildings are coloured; the neighbourhood's homes are simulated and counted but drawn grey.
 
-The original street view is at `/street.html`. The appliance request and review pages are at `/appliances.html` and `/reviewer.html`; the server prints the reviewer credential on start.
+The evidence register at `/evidence.html` (linked from Methods) lists RVCE's source documents, the grid rules, and the source of every equipment rating.
 
 ## Reproduce
 

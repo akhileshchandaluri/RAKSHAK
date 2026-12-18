@@ -22,9 +22,9 @@ app = FastAPI(title="Project Rakshak — Grid Resilience Simulator")
 default_scenario = ScenarioRequest()
 hil_lock = asyncio.Lock()
 inventory_store = InventoryStore()
+# The appliance-request API has no page in the twin. Reviews need RAKSHAK_REVIEWER_TOKEN; without it
+# a random, unprinted token keeps the review endpoint closed.
 reviewer_token = os.getenv("RAKSHAK_REVIEWER_TOKEN") or secrets.token_urlsafe(24)
-if not os.getenv("RAKSHAK_REVIEWER_TOKEN"):
-    print("Local reviewer credential (this server session): " + reviewer_token, flush=True)
 
 
 def frozen_inventory(scenario):
@@ -103,11 +103,16 @@ def replay_presets():
 
 
 @app.get("/api/replay")
-def replay(preset: str):
-    from replay import PRESETS, get_replay
+def replay(preset: str, loss: float | None = None):
+    """A preset replay; `loss` picks another Compare event size (fraction of supply lost)."""
+    from replay import PRESETS, get_replay, preset_fields
     if preset not in PRESETS:
         raise HTTPException(404, "Unknown preset")
-    return get_replay(PRESETS[preset], inventory_store.snapshot())
+    try:
+        fields = preset_fields(preset, loss)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    return get_replay(fields, inventory_store.snapshot())
 
 
 @app.post("/api/replay")

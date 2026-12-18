@@ -18,7 +18,9 @@ export function ticks(min, max, count = 5) {
   for (let v = Math.ceil(min / step - 1e-9) * step; v <= max + 1e-9; v += step) out.push(+v.toFixed(10));
   return { values: out, step };
 }
-const fmt = (v, step) => v.toFixed(Math.max(0, -Math.floor(Math.log10(step) + 1e-9)));
+// As many decimals as the step needs, so a 0.25 step reads 0.25 and 0.75, not 0.3 and 0.8.
+const fmt = (v, step) => v.toFixed(Math.max(0, -Math.floor(Math.log10(step) + 1e-9),
+  (String(+step.toPrecision(6)).split(".")[1] || "").length));
 
 /**
  * Line chart.
@@ -87,7 +89,14 @@ export function lineChart(host, { series, refs = [], marks = [], cursor = null, 
 /** Grouped bars. groups: [{label, values:{key: number}}], keys: [{key,label,color}] */
 export function barChart(host, { groups, keys, yLabel = "", height = 240 }) {
   const width = Math.max(260, host.clientWidth || 480);
-  const pad = { l: 46, r: 10, t: 30, b: 40 };
+  // The legend wraps onto as many rows as the width needs; the axis label sits rotated beside the axis.
+  const place = []; let lx = 0, row = 0;
+  for (const k of keys) {
+    const w = 26 + k.label.length * 6.2;
+    if (lx && lx + w > width - 56) { lx = 0; row += 1; }
+    place.push({ k, x: lx, row }); lx += w;
+  }
+  const pad = { l: yLabel ? 54 : 46, r: 10, t: 20 + 16 * (row + 1), b: 40 };
   const max = Math.max(1e-9, ...groups.flatMap((g) => keys.map((k) => g.values[k.key] ?? 0)));
   const yt = ticks(0, max, 4);
   const yMax = Math.max(yt.values.at(-1), max);
@@ -98,7 +107,8 @@ export function barChart(host, { groups, keys, yLabel = "", height = 240 }) {
     el("line", { x1: pad.l, x2: width - pad.r, y1: Y(v), y2: Y(v) }, grid);
     el("text", { x: pad.l - 6, y: Y(v) + 4, "text-anchor": "end" }, svg).textContent = fmt(v, yt.step);
   }
-  if (yLabel) el("text", { x: 4, y: pad.t - 12, class: "axis-label" }, svg).textContent = yLabel;
+  if (yLabel) el("text", { x: 0, y: 0, "text-anchor": "middle", class: "axis-label",
+    transform: `translate(11 ${(pad.t + height - pad.b) / 2}) rotate(-90)` }, svg).textContent = yLabel;
   const gw = (width - pad.l - pad.r) / groups.length;
   const bw = Math.min(18, (gw - 12) / keys.length);
   groups.forEach((g, gi) => {
@@ -108,15 +118,16 @@ export function barChart(host, { groups, keys, yLabel = "", height = 240 }) {
       const r = el("rect", { x: gx + ki * bw + 1, y: Y(v), width: bw - 2, height: Math.max(0, height - pad.b - Y(v)), rx: 2, fill: k.color }, svg);
       el("title", {}, r).textContent = `${k.label}: ${v.toFixed(2)}`;
     });
-    g.label.split("\n").forEach((line, i) => {
-      el("text", { x: pad.l + gi * gw + gw / 2, y: height - pad.b + 15 + i * 13, "text-anchor": "middle" }, svg).textContent = line;
+    // Narrow groups (phones) use the short label in a smaller size so neighbours don't touch.
+    const narrow = gw < 48 && g.short;
+    (narrow ? g.short : g.label).split("\n").forEach((line, i) => {
+      const t = el("text", { x: pad.l + gi * gw + gw / 2, y: height - pad.b + 15 + i * 13, "text-anchor": "middle" }, svg);
+      t.textContent = line; if (narrow) t.style.fontSize = "9px";
     });
   });
-  let lx = pad.l;
-  for (const k of keys) {
-    el("rect", { x: lx, y: 4, width: 10, height: 10, rx: 2, fill: k.color }, svg);
-    const t = el("text", { x: lx + 14, y: 13 }, svg); t.textContent = k.label; t.style.fill = css("--text");
-    lx += 26 + k.label.length * 6.2;
+  for (const { k, x, row: r } of place) {
+    el("rect", { x: pad.l + x, y: 4 + 16 * r, width: 10, height: 10, rx: 2, fill: k.color }, svg);
+    const t = el("text", { x: pad.l + x + 14, y: 13 + 16 * r }, svg); t.textContent = k.label; t.style.fill = css("--text");
   }
   host.replaceChildren(svg);
 }

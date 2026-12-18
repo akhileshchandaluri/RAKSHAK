@@ -38,6 +38,9 @@ PRESETS = {
     "hybrid_comms": dict(STORY_BASE, mode="hybrid", **COMM),
     "none": dict(STORY_BASE, mode="none"),
 }
+# Event sizes the Compare view offers: the story event and a large one. Without protection the
+# grid rides through 5 % (lowest 49.09 Hz, nothing switched off) but collapses at 15 %.
+EVENT_LOSSES = (0.05, 0.15)
 
 _locks = {}
 _guard = threading.Lock()
@@ -199,6 +202,20 @@ def get_replay(fields, inventory=None):
         return data
 
 
+def preset_fields(preset, loss=None):
+    """Scenario fields of a preset, optionally at another of the Compare view's event sizes."""
+    fields = PRESETS[preset]
+    if loss is None:
+        return fields
+    match = next((x for x in EVENT_LOSSES if abs(x - loss) < 1e-9), None)
+    if match is None:
+        raise ValueError(f"event size must be one of {EVENT_LOSSES}")
+    return dict(fields, generation_loss=match)
+
+
 def precompute(inventory=None):
     for fields in PRESETS.values():
         get_replay(fields, inventory)
+    for preset in PRESETS:                       # then the Compare view's large event
+        for loss in EVENT_LOSSES[1:]:
+            get_replay(preset_fields(preset, loss), inventory)

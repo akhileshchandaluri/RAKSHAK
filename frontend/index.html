@@ -61,12 +61,24 @@
       </div>
     </section>
 
+    <!-- Tab on the edge of the left panel: hides it so the twin behind it can be seen -->
+    <button type="button" class="panel-tab" id="panel-tab" aria-expanded="true" aria-label="Hide panel" title="Hide panel" hidden>
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+
     <!-- Compare -->
     <section class="panel compare" id="panel-compare" hidden>
       <div class="compare-pickers">
         <label>Left <select id="cmp-left"></select></label>
         <label>Right <select id="cmp-right"></select></label>
+        <label class="span2">Event
+          <select id="cmp-event">
+            <option value="0.05">Generator trip: 5 % of supply lost (story event)</option>
+            <option value="0.15">Large trip: 15 % of supply lost</option>
+          </select>
+        </label>
       </div>
+      <p class="cmp-note" id="cmp-note" hidden></p>
       <div class="kpi-grid" id="cmp-kpis"></div>
       <div class="chart-box"><div class="chart" id="cmp-chart"></div></div>
     </section>

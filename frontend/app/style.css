@@ -92,6 +92,18 @@ h1, h2, h3 { margin: 0; letter-spacing: -.01em; }
 .panel, .card, .drawer { position: absolute; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); z-index: 5; }
 .panel { top: 16px; left: 16px; width: 380px; max-height: calc(100% - 32px); overflow: auto; padding: 22px; }
 
+/* Hide / show tab on the edge of the left panel (placed by placePanelTab in main.js) */
+.panel-tab { position: absolute; z-index: 6; width: 22px; height: 52px; padding: 0; display: grid; place-items: center; cursor: pointer;
+  background: var(--surface); color: var(--muted); border: 1px solid var(--line); border-left: 0; border-radius: 0 8px 8px 0; box-shadow: var(--shadow); }
+.panel-tab:hover { color: var(--text); }
+.panel-tab:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.panel-tab svg { width: 14px; height: 14px; transition: transform .2s; }
+.panel-tab[aria-expanded="false"] svg { transform: rotate(180deg); }
+.panel-tab.bottom { width: 52px; height: 22px; border: 1px solid var(--line); border-bottom: 0; border-radius: 8px 8px 0 0; }
+.panel-tab.bottom svg { transform: rotate(-90deg); }
+.panel-tab.bottom[aria-expanded="false"] svg { transform: rotate(90deg); }
+.stage.panels-hidden .panel.story, .stage.panels-hidden .panel.compare, .stage.panels-hidden .panel.explore { display: none; }
+
 /* Story */
 .story-step { color: var(--accent); font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; margin-bottom: 8px; }
 .story h1 { font-size: 22px; line-height: 1.25; margin-bottom: 10px; }
@@ -113,9 +125,15 @@ h1, h2, h3 { margin: 0; letter-spacing: -.01em; }
 .compare-pickers select { width: 100%; min-width: 0; }
 .compare-pickers { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
 .compare-pickers label { min-width: 0; display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+.compare-pickers .span2 { grid-column: 1 / -1; }
+.cmp-note { margin: -4px 0 14px; font-size: 12.5px; line-height: 1.45; color: var(--muted); }
+.cmp-note b { color: var(--text); font-weight: 600; }
+.side-tag .tag-hz { margin-left: 6px; font: 600 12px var(--mono); font-variant-numeric: tabular-nums; color: var(--muted); }
+.side-tag .tag-hz.warn { color: var(--curtailed); } .side-tag .tag-hz.bad { color: var(--open); }
 .kpi-grid { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 0; font-size: 13px; }
 .kpi-grid > div { padding: 7px 6px; border-bottom: 1px solid var(--line); }
 .kpi-grid .h { color: var(--muted); font-size: 12px; font-weight: 500; }
+.kpi-grid .h.v { font-family: var(--font); line-height: 1.3; }   /* policy names in the header read as text, not numbers */
 .kpi-grid .v { text-align: right; font-family: var(--mono); font-variant-numeric: tabular-nums; }
 .kpi-grid .better { color: var(--ok); font-weight: 600; }
 .kpi-grid .worse { color: var(--open); }
@@ -223,6 +241,7 @@ table.data { width: 100%; border-collapse: collapse; font-size: 13px; }
 table.data th, table.data td { padding: 8px 10px; border-bottom: 1px solid var(--line); text-align: right; font-variant-numeric: tabular-nums; }
 table.data th:first-child, table.data td:first-child { text-align: left; }
 table.data th { color: var(--muted); font-weight: 500; }
+table.data tr.hl td { font-weight: 600; }   /* Rakshak's own rows */
 .prose { max-width: 820px; }
 .prose h2 { font-size: 18px; margin: 30px 0 8px; }
 .prose p, .prose li { color: var(--text); }
@@ -245,6 +264,7 @@ body.page-mode .timeline, body.page-mode .stage { display: none; }
   .panel { left: 8px; right: 8px; top: auto; bottom: 8px; width: auto; max-height: 52%; padding: 16px; }
   .building, .drawer { left: 8px; right: 8px; width: auto; top: 8px; bottom: auto; max-height: 60%; }
   .view-tools { top: 8px; bottom: auto; left: 8px; }
+  .side-tag { width: max-content; max-width: calc(50vw - 22px); white-space: normal; font-size: 12px; padding: 4px 10px; border-radius: 12px; }
   .legend { display: none; }
   .grid2, .headline { grid-template-columns: 1fr; }
   .page { padding: 18px 16px 48px; }

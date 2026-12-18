@@ -15,9 +15,14 @@ const PRESET_LABEL = {
   npmrd_comms: "Rakshak predictive · slow network", hybrid_comms: "Rakshak hybrid · slow network", none: "No protection",
 };
 
+// The slow-network presets are shown only in Story scene 6; Compare offers the other five.
+const COMPARE_PRESETS = Object.keys(PRESET_LABEL).filter((k) => !k.endsWith("_comms"));
+
 const S = {
   mode: null, campus: null, world: null, replays: new Map(), current: [], sceneIndex: 0,
-  selected: null, summary: null, calibration: [], decisionShown: null, cmp: ["aufls", "hybrid"],
+  selected: null, summary: null, decisionShown: null, cmp: ["aufls", "hybrid"],
+  cmpLoss: 0.05,        // Compare event: fraction of supply lost (0.05 story event, 0.15 large event)
+  splitPresets: null,
 };
 
 // ---------------------------------------------------------------- data
@@ -27,15 +32,17 @@ async function fetchJSON(url, options) {
   return res.json();
 }
 
-async function replay(preset) {
-  if (!S.replays.has(preset)) {
-    S.replays.set(preset, (async () => {
-      busy(true, "Simulating " + (PRESET_LABEL[preset] || preset) + "…");
-      try { return new Replay(await fetchJSON(`/api/replay?preset=${encodeURIComponent(preset)}`)); }
+/** A preset replay; `loss` is the event size (only the Compare view uses another than 5 %). */
+async function replay(preset, loss = 0.05) {
+  const key = `${preset}@${loss}`, big = loss !== 0.05;
+  if (!S.replays.has(key)) {
+    S.replays.set(key, (async () => {
+      busy(true, "Simulating " + (PRESET_LABEL[preset] || preset) + (big ? `, ${Math.round(loss * 100)} % event` : "") + "…");
+      try { return new Replay(await fetchJSON(`/api/replay?preset=${encodeURIComponent(preset)}${big ? `&loss=${loss}` : ""}`)); }
       finally { busy(false); }
     })());
   }
-  return S.replays.get(preset);
+  return S.replays.get(key);
 }
 
 // The overlay stays up while any simulation is pending (a preset and a custom run can overlap).
@@ -105,6 +112,8 @@ function render(t, replays) {
     const [a, b] = replays;
     const sa = a.stateAt(t), sb = b.stateAt(t);
     S.world.split = { left: () => S.world.applyState(sa, a), right: () => S.world.applyState(sb, b) };
+    sideTag($("tag-left"), 0, frame);
+    sideTag($("tag-right"), 1, b.frameAt(t));
     renderCompare(t);
   } else {
     S.world.split = null;
@@ -163,7 +172,7 @@ function placeLabels() {
 /** Rectangles (stage coordinates) of visible panels and overlays that labels must not sit under. */
 function overlayRects() {
   const stage = $("stage").getBoundingClientRect();
-  return ["panel-story", "panel-compare", "panel-explore", "building-card", "explainer", "power-sum", "grid-alert", "view-tools"]
+  return ["panel-story", "panel-compare", "panel-explore", "panel-tab", "building-card", "explainer", "power-sum", "grid-alert", "view-tools"]
     .map((id) => $(id)).filter((el) => el && !el.hidden && el.offsetParent)
     .map((el) => { const r = el.getBoundingClientRect(); return { x0: r.left - stage.left - 6, x1: r.right - stage.left + 6, y0: r.top - stage.top - 6, y1: r.bottom - stage.top + 6 }; });
 }
@@ -171,8 +180,17 @@ function overlayRects() {
 /** Centre the campus power bar and the grid alert in the free space between the left panel and
  *  the right-hand card or explainer, so neither slides under them. */
 function layoutOverlays() {
+  placePanelTab();
   const sum = $("power-sum"), alert = $("grid-alert"), tools = $("view-tools");
-  if (innerWidth <= 900) { for (const el of [sum, alert, tools]) { el.style.left = el.style.maxWidth = ""; } return; }
+  const tags = [$("tag-left"), $("tag-right")];
+  if (innerWidth <= 900) {
+    for (const el of [sum, alert, tools]) { el.style.left = el.style.maxWidth = ""; }
+    // On phones the scene controls sit at the top; put the side labels just below them.
+    const top = `${tools.getBoundingClientRect().bottom - $("stage").getBoundingClientRect().top + 6}px`;
+    for (const el of tags) el.style.top = top;
+    return;
+  }
+  for (const el of tags) el.style.top = "";
   const stage = $("stage").getBoundingClientRect();
   let left = 16, right = stage.width - 16;
   for (const id of ["panel-story", "panel-compare", "panel-explore"]) {
@@ -193,6 +211,33 @@ function layoutOverlays() {
   tools.style.left = `${left}px`;
   tools.style.maxWidth = `${Math.max(240, stage.width - left - credits - 28)}px`;
 }
+
+/** Keep the hide/show tab on the edge of the open left panel: on its right edge on wide screens,
+ *  on its top edge on phones (where the panel sits at the bottom). When hidden, it waits at the edge. */
+function placePanelTab() {
+  const tab = $("panel-tab");
+  const panel = ["panel-story", "panel-compare", "panel-explore"].map((id) => $(id)).find((el) => !el.hidden);
+  tab.hidden = !panel;
+  if (!panel) return;
+  const collapsed = $("stage").classList.contains("panels-hidden"), bottom = innerWidth <= 900;
+  const label = collapsed ? "Show panel" : "Hide panel";
+  tab.classList.toggle("bottom", bottom);
+  tab.setAttribute("aria-expanded", String(!collapsed));
+  tab.setAttribute("aria-controls", panel.id);
+  tab.setAttribute("aria-label", label);
+  tab.title = label;
+  const stage = $("stage").getBoundingClientRect(), r = panel.getBoundingClientRect();
+  if (bottom) {
+    tab.style.left = "20px";
+    tab.style.top = `${(collapsed ? stage.height : r.top - stage.top + 1) - tab.offsetHeight}px`;
+  } else {
+    tab.style.left = collapsed ? "0px" : `${r.right - stage.left - 1}px`;
+    tab.style.top = collapsed ? "16px" : `${r.top - stage.top + 18}px`;
+  }
+}
+$("panel-tab").addEventListener("click", () => { $("stage").classList.toggle("panels-hidden"); layoutOverlays(); });
+const panelObserver = new ResizeObserver(() => placePanelTab());
+for (const id of ["panel-story", "panel-compare", "panel-explore"]) panelObserver.observe($(id));
 
 // Re-centre the banner and power bar whenever the building card or the decision explainer opens or
 // closes, so neither is ever drawn underneath them (including while the replay is paused).
@@ -506,7 +551,7 @@ async function showScene(i) {
     }
     return;
   }
-  const replays = scene.compare ? await Promise.all(scene.compare.map(replay)) : [await replay(scene.replay)];
+  const replays = scene.compare ? await Promise.all(scene.compare.map((p) => replay(p))) : [await replay(scene.replay)];
   if (!current() || SCENES[S.sceneIndex] !== scene) return;
   setSplit(scene.compare ? scene.compare : null);
   load(replays);
@@ -528,47 +573,92 @@ $("story-next").addEventListener("click", () => (S.sceneIndex === SCENES.length 
 
 function setSplit(presets) {
   const on = !!presets;
+  S.splitPresets = presets;
   $("split-divider").hidden = !on;
   if (on) { $("tag-left").textContent = PRESET_LABEL[presets[0]]; $("tag-right").textContent = PRESET_LABEL[presets[1]]; }
   S.world.setSplit(on ? {} : null);
+}
+
+/** Label over each half of a split view: the policy, and that side's frequency right now. */
+function sideTag(el, k, frame) {
+  if (!S.splitPresets) return;
+  const band = frame.x || frame.f <= 49.4 ? "bad" : frame.f < 49.9 || frame.f > 50.05 ? "warn" : "";
+  el.innerHTML = `${esc(PRESET_LABEL[S.splitPresets[k]])}<span class="tag-hz ${band}">${frame.x ? "Blackout" : `${frame.f.toFixed(2)} Hz`}</span>`;
 }
 
 // ---------------------------------------------------------------- compare
 function fillCompare() {
   for (const [id, k] of [["cmp-left", 0], ["cmp-right", 1]]) {
     const sel = $(id);
-    sel.innerHTML = Object.entries(PRESET_LABEL).map(([v, l]) => `<option value="${v}" ${S.cmp[k] === v ? "selected" : ""}>${l}</option>`).join("");
-    sel.onchange = () => { S.cmp[k] = sel.value; startCompare(); };
+    sel.innerHTML = COMPARE_PRESETS.map((v) => `<option value="${v}" ${S.cmp[k] === v ? "selected" : ""}>${PRESET_LABEL[v]}</option>`).join("");
+    sel.onchange = () => {
+      S.cmp[k] = sel.value;
+      // Without protection the grid rides through the 5 % story event with nothing switched off, so it
+      // would look harmless. Comparing against it only makes the point in the large event, where it collapses.
+      if (sel.value === "none" && S.cmpLoss === 0.05) S.cmpLoss = 0.15;
+      $("cmp-event").value = String(S.cmpLoss);
+      startCompare();
+    };
   }
+  $("cmp-event").value = String(S.cmpLoss);
+  $("cmp-event").onchange = () => { S.cmpLoss = +$("cmp-event").value; startCompare(); };
 }
 
 async function startCompare() {
   const current = ticket();
-  const replays = await Promise.all(S.cmp.map(replay));
+  const replays = await Promise.all(S.cmp.map((p) => replay(p, S.cmpLoss)));
   if (!current()) return;
   setSplit(S.cmp);
+  const note = compareNote(replays);
+  $("cmp-note").innerHTML = note;
+  $("cmp-note").hidden = !note;
   load(replays);
   player.seek(4);
   player.play();
+}
+
+/** One line under the pickers saying what the chosen event does, above all without protection. */
+function compareNote(replays) {
+  const big = S.cmpLoss !== 0.05;
+  const k = S.cmp.indexOf("none");
+  if (k < 0) return big ? `<b>Large event:</b> ${Math.round(S.cmpLoss * 100)} % of supply is lost at 5 s, three times the story event.` : "";
+  const r = replays[k], side = S.cmp[0] === S.cmp[1] ? "Both sides" : k ? "Right" : "Left";
+  if (Number.isFinite(r.blackoutT)) {
+    return `<b>${side}, no protection:</b> nothing slows the fall, so frequency reaches 47.5 Hz at ${r.blackoutT.toFixed(1)} s,
+      generators disconnect and the whole area blacks out. Every building turns red; only UPS / generator-backed essentials stay on.`;
+  }
+  const fmin = r.countersAt(r.duration).fmin;
+  return `<b>${side}, no protection:</b> nothing is switched off, so every building stays green, but frequency falls to
+    ${fmin.toFixed(2)} Hz, below the 49.4 Hz AUFLS setting and outside the normal band. The grid survives only because
+    this event is small: pick the 15 % event to see it collapse.`;
 }
 
 function renderCompare(t) {
   if (S.mode !== "compare" && !(S.mode === "story" && SCENES[S.sceneIndex].compare)) return;
   const [a, b] = S.current;
   const ca = a.countersAt(t), cb = b.countersAt(t);
-  const rows = [["Customers affected (area)", ca.affected, cb.affected, true], ["Buildings off grid now (area)", ca.cut, cb.cut, true],
-    ["AUFLS stages", ca.stages, cb.stages, true], ["Lowest frequency (Hz)", ca.fmin.toFixed(3), cb.fmin.toFixed(3), false]];
-  const cls = (x, y, lower) => (+x === +y ? "" : (lower ? +x < +y : +x > +y) ? "better" : "worse");
+  const hz = (c) => (c.blackout ? "Blackout" : c.fmin.toFixed(3));
+  // [label, left shown, right shown, left value, right value, lower is better]. Overshoot only counts
+  // above the normal band (50.05 Hz), so tiny differences near 50 Hz are not marked.
+  const rows = [["Customers affected (area)", ca.affected, cb.affected, ca.affected, cb.affected, true],
+    ["Buildings off grid now (area)", ca.cut, cb.cut, ca.cut, cb.cut, true],
+    ["AUFLS stages", ca.stages, cb.stages, ca.stages, cb.stages, true],
+    ["Lowest frequency (Hz)", hz(ca), hz(cb), +ca.fmin.toFixed(3), +cb.fmin.toFixed(3), false],
+    ["Highest frequency (Hz)", ca.fmax.toFixed(3), cb.fmax.toFixed(3), Math.max(50.05, +ca.fmax.toFixed(3)), Math.max(50.05, +cb.fmax.toFixed(3)), true]];
+  const cls = (x, y, lower) => (x === y ? "" : (lower ? x < y : x > y) ? "better" : "worse");
   if (S.mode === "compare") {
     $("cmp-kpis").innerHTML = `<div class="h"></div><div class="h v">${esc(PRESET_LABEL[S.cmp[0]])}</div><div class="h v">${esc(PRESET_LABEL[S.cmp[1]])}</div>` +
-      rows.map(([k, x, y, lower]) => `<div>${k}</div><div class="v ${cls(x, y, lower)}">${x}</div><div class="v ${cls(y, x, lower)}">${y}</div>`).join("");
-    lineChart($("cmp-chart"), { height: 190, xLabel: "s", yLabel: "Hz", x0: 0, x1: Math.min(90, a.duration), cursor: t,
-      series: [{ points: a.trace(0, 90), color: css("--faint"), label: "Left" },
-               { points: b.trace(0, 90), color: css("--accent"), label: "Right" }],
-      refs: [{ y: 49.4, label: "AUFLS", color: css("--open") }] });
+      rows.map(([k, x, y, vx, vy, lower]) => `<div>${k}</div><div class="v ${cls(vx, vy, lower)}">${x}</div><div class="v ${cls(vy, vx, lower)}">${y}</div>`).join("");
+    // The first 90 s hold the event. A run that blacks out ends its line at the collapse.
+    const end = 90, collapsed = Number.isFinite(Math.min(a.blackoutT, b.blackoutT));
+    lineChart($("cmp-chart"), { height: $("cmp-note").hidden ? 190 : 160, xLabel: "s", yLabel: "Hz", x0: 0, x1: Math.min(end, a.duration), cursor: t,
+      series: [{ points: a.trace(0, Math.min(end, a.blackoutT)), color: css("--faint"), label: "Left" },
+               { points: b.trace(0, Math.min(end, b.blackoutT)), color: css("--accent"), label: "Right" }],
+      refs: [{ y: 49.4, label: "AUFLS", color: css("--open") }, ...(collapsed ? [{ y: 47.5, label: "Blackout (47.5)", color: css("--open") }] : [])] });
   } else {
+    const k = (x, y) => (x === y ? "" : x < y ? "good" : "bad");
     $("story-kpis").innerHTML = kpiHtml([
-      ["Left: customers affected", ca.affected, ca.stages ? "bad" : ""], ["Right: customers affected", cb.affected, "good"],
+      ["Left: customers affected", ca.affected, k(ca.affected, cb.affected)], ["Right: customers affected", cb.affected, k(cb.affected, ca.affected)],
       ["Left: AUFLS stages", ca.stages, ca.stages ? "bad" : "good"], ["Right: AUFLS stages", cb.stages, cb.stages ? "bad" : "good"]]);
   }
 }
@@ -620,10 +710,11 @@ async function route() {
   $("page-results").hidden = S.mode !== "results";
   $("page-methods").hidden = S.mode !== "methods";
   for (const p of ["story", "compare", "explore"]) $("panel-" + p).hidden = S.mode !== p;
+  $("stage").classList.remove("panels-hidden");   // each view opens with its panel showing
   $("explainer").hidden = true;
   layoutOverlays();
   player.pause();
-  if (S.mode === "results") renderResults($("page-results"), S.summary, S.calibration, S.network);
+  if (S.mode === "results") renderResults($("page-results"), S.summary, S.network);
   if (S.mode === "methods") renderMethods($("page-methods"));
   if (!S.world) return;
   if (S.mode === "story") showScene(S.sceneIndex);
@@ -639,7 +730,7 @@ function applyTheme(mode) {
   try { localStorage.setItem("rakshak.theme", mode); } catch (_) { /* storage unavailable */ }
   $("theme").title = `Theme: ${mode}`;
   if (S.current.length) render(player.t, S.current);
-  if (S.mode === "results") renderResults($("page-results"), S.summary, S.calibration, S.network);
+  if (S.mode === "results") renderResults($("page-results"), S.summary, S.network);
 }
 $("theme").addEventListener("click", () => {
   let mode = "system";
@@ -700,9 +791,8 @@ async function initMapData() {
 // ---------------------------------------------------------------- boot
 async function boot() {
   renderMethods($("page-methods"));
-  [S.summary, S.calibration, S.network] = await Promise.all([
-    fetchJSON("/api/paper-results").catch(() => null), fetchJSON("/api/calibration").catch(() => []),
-    fetchJSON("/api/network-results").catch(() => null),
+  [S.summary, S.network] = await Promise.all([
+    fetchJSON("/api/paper-results").catch(() => null), fetchJSON("/api/network-results").catch(() => null),
   ]);
   S.campus = await fetchJSON("/api/campus");
   S.world = new World($("world"), S.campus);
